@@ -1,0 +1,207 @@
+<title>ZonTijd instellen</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: one narrow column, form steps on the left of each card, live result list at the end */
+:root{
+  --bg:#f6f8f5; --panel:#ffffff; --fg:#17201b; --muted:#5d6b63; --line:#dbe3dd;
+  --accent:#e08a00; --accent-ink:#ffffff; --sun:#fff3d6; --code:#eef2ef;
+  --display:"Space Grotesk",system-ui,sans-serif; --body:"Inter",system-ui,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#111613; --panel:#19201c; --fg:#e7eee9; --muted:#9aa8a0; --line:#2c3630;
+  --accent:#ffb02e; --accent-ink:#1a1200; --sun:#2d2614; --code:#222b26; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#111613; --panel:#19201c; --fg:#e7eee9; --muted:#9aa8a0; --line:#2c3630;
+  --accent:#ffb02e; --accent-ink:#1a1200; --sun:#2d2614; --code:#222b26; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 var(--body)}
+.wrap{max-width:680px;margin:0 auto;padding-block:28px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:18px}
+h1{font:700 30px/1.15 var(--display);margin:0;text-wrap:balance}
+h2{font:600 18px/1.3 var(--display);margin:0 0 4px}
+p{margin:0}
+.lead{color:var(--muted);max-width:60ch}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.step{font:500 12px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+label{display:flex;flex-direction:column;gap:4px;font-weight:500;min-width:0}
+label small,.hint{font-weight:400;color:var(--muted);font-size:13px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+input,select{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:100%;box-sizing:border-box}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.checks{display:flex;flex-wrap:wrap;gap:8px}
+.checks label{flex-direction:row;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-weight:400;cursor:pointer}
+.checks input{width:auto}
+.out{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+.out td{border-top:1px solid var(--line);padding:8px 6px;vertical-align:middle}
+.out td:first-child{font-family:var(--mono);font-size:13px;white-space:nowrap}
+.out td:nth-child(2){font-family:var(--mono);font-size:13px;word-break:break-all}
+.out .kind{font:500 11px var(--body);text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.scroll{overflow-x:auto}
+button{font:500 13px var(--body);border:1px solid var(--line);background:var(--code);color:var(--fg);border-radius:6px;padding:5px 10px;cursor:pointer}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.note{background:var(--sun);border-radius:8px;padding:12px 14px;font-size:14px}
+a{color:inherit;text-decoration-color:var(--accent);text-underline-offset:3px}
+[data-show]{display:none}
+.links{display:flex;flex-wrap:wrap;gap:8px}
+.links a{border:1px solid var(--line);border-radius:6px;padding:6px 10px;text-decoration:none;font-size:14px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header style="display:flex;flex-direction:column;gap:8px">
+    <h1>ZonTijd instellen</h1>
+    <p class="lead">Vul dit formulier in. Onderaan staan de instellingen die je in je eigen GitHub-kopie van ZonTijd plakt. Er wordt niets verstuurd: alles blijft in je browser.</p>
+  </header>
+
+  <section class="card">
+    <span class="step">Stap 1</span>
+    <h2>Taal en contract</h2>
+    <div class="row">
+      <label>Taal van het bericht
+        <select id="language"><option value="nl">Nederlands</option><option value="en">English</option></select>
+      </label>
+      <label>Soort contract
+        <select id="contract">
+          <option value="dynamic">Dynamisch (prijs per uur)</option>
+          <option value="dayNight">Dal en piek (vaste tijdvakken)</option>
+          <option value="fixed">Eén vaste prijs</option>
+        </select>
+      </label>
+    </div>
+    <div class="row" data-show="dynamic">
+      <label>Inkoopvergoeding per kWh, excl. btw
+        <input id="markup" inputmode="decimal" value="0.02">
+        <small>Staat in je contract, vaak €0,01 tot €0,03.</small>
+      </label>
+    </div>
+    <div class="row" data-show="dayNight">
+      <label>Daltarief per kWh, incl. btw <input id="low" inputmode="decimal" value="0.21"></label>
+      <label>Normaal tarief per kWh, incl. btw <input id="high" inputmode="decimal" value="0.27"></label>
+      <label>Dal van (uur) <input id="lowFrom" type="number" min="0" max="23" value="23"></label>
+      <label>Dal tot (uur) <input id="lowTo" type="number" min="0" max="23" value="7"></label>
+    </div>
+    <div class="row" data-show="fixed">
+      <label>Prijs per kWh, incl. btw <input id="fixed" inputmode="decimal" value="0.27"></label>
+    </div>
+    <div class="row" data-show="notdynamic">
+      <label>Overstap naar dynamisch op (optioneel)
+        <input id="switch" type="date">
+        <small>ZonTijd schakelt op die dag zelf om.</small>
+      </label>
+    </div>
+  </section>
+
+  <section class="card">
+    <span class="step">Stap 2</span>
+    <h2>Apparaten</h2>
+    <div class="checks" id="apps">
+      <label><input type="checkbox" value="washer" id="a-washer" checked> 👕 Wasmachine</label>
+      <label><input type="checkbox" value="dryer" id="a-dryer" checked> 🌀 Droger</label>
+      <label><input type="checkbox" value="dishwasher" id="a-dishwasher" checked> 🍽️ Vaatwasser</label>
+      <label><input type="checkbox" value="ev" id="a-ev"> 🚗 Elektrische auto</label>
+      <label><input type="checkbox" value="boiler" id="a-boiler"> 🚿 Elektrische boiler</label>
+    </div>
+    <div class="row" data-show="ev">
+      <label>Auto: kWh per laadbeurt <input id="evKwh" inputmode="decimal" value="30"></label>
+      <label>Auto: uren laden <input id="evHours" type="number" min="1" max="12" value="4"></label>
+    </div>
+  </section>
+
+  <section class="card">
+    <span class="step">Stap 3</span>
+    <h2>Zonnepanelen <span class="hint">(overslaan als je die niet hebt)</span></h2>
+    <div class="row">
+      <label>Breedtegraad <input id="lat" inputmode="decimal" placeholder="52.26"></label>
+      <label>Lengtegraad <input id="lon" inputmode="decimal" placeholder="4.63"></label>
+    </div>
+    <p class="hint">Open Google Maps, houd je vinger op (of klik rechts op) je huis, en neem de twee getallen over. Twee cijfers achter de punt is genoeg.</p>
+    <div class="row">
+      <label>Aantal panelen <input id="panels" type="number" min="0" placeholder="11"></label>
+      <label>Wattpiek per paneel <input id="wp" type="number" min="0" placeholder="400"></label>
+      <label>Richting
+        <select id="az">
+          <option value="0">Zuid</option><option value="-45">Zuidoost</option><option value="45">Zuidwest</option>
+          <option value="-90">Oost</option><option value="90">West</option>
+        </select>
+      </label>
+      <label>Dak
+        <select id="tilt"><option value="35">Schuin dak</option><option value="12">Plat dak</option></select>
+      </label>
+    </div>
+    <p class="hint" id="kwpLine"></p>
+  </section>
+
+  <section class="card">
+    <span class="step">Stap 4</span>
+    <h2>Plak deze instellingen in GitHub</h2>
+    <label>Je GitHub-kopie (optioneel, voor directe links)
+      <input id="repo" placeholder="jouwnaam/zontijd">
+    </label>
+    <div class="links" id="links"></div>
+    <p class="hint">Per regel: <b>New repository variable</b> (of <b>secret</b>), naam en waarde plakken, opslaan.</p>
+    <div class="scroll">
+      <table class="out"><tbody id="out"></tbody></table>
+    </div>
+    <div class="note">Na het invullen: ga naar <b>Actions → ZonTijd daily → Run workflow</b>. Binnen een minuut krijg je een testbericht in de ntfy-app. Abonneer je daar op hetzelfde onderwerp als bij NTFY_TOPIC.</div>
+  </section>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const num = v => String(v).trim().replace(",", ".");
+function rows(){
+  const r = [];
+  const c = $("contract").value;
+  r.push(["NTFY_TOPIC", "zontijd-" + topicSuffix, "secret"]);
+  r.push(["LANGUAGE", $("language").value]);
+  r.push(["CONTRACT", c]);
+  if (c === "dynamic") r.push(["SUPPLIER_MARKUP", num($("markup").value)]);
+  if (c === "dayNight") r.push(["TOU_RATES", `${+$("lowFrom").value}-${+$("lowTo").value}=${num($("low").value)},*=${num($("high").value)}`]);
+  if (c === "fixed") r.push(["FIXED_PRICE", num($("fixed").value)]);
+  if (c !== "dynamic" && $("switch").value) r.push(["DYNAMIC_FROM", $("switch").value]);
+  const apps = [...document.querySelectorAll("#apps input:checked")].map(i => i.value);
+  r.push(["APPLIANCES", apps.join(",") || "washer"]);
+  if (apps.includes("ev")) { r.push(["EV_KWH", num($("evKwh").value)]); r.push(["EV_HOURS", String(+$("evHours").value || 4)]); }
+  const lat = parseFloat(num($("lat").value)), lon = parseFloat(num($("lon").value));
+  if (!isNaN(lat) && !isNaN(lon)) { r.push(["LAT", lat.toFixed(2)]); r.push(["LON", lon.toFixed(2)]); }
+  const kwp = (+$("panels").value || 0) * (+$("wp").value || 0) / 1000;
+  $("kwpLine").textContent = kwp ? `Je panelen samen: ${kwp.toFixed(1).replace(".", ",")} kWp.` : "";
+  if (kwp && !isNaN(lat)) { r.push(["KWP", kwp.toFixed(1)]); r.push(["AZIMUTH", $("az").value]); r.push(["TILT", $("tilt").value]); }
+  return r;
+}
+let topicSuffix = Math.random().toString(36).slice(2, 10);
+try { const s = localStorage.getItem("zt-topic"); if (s) topicSuffix = s; else localStorage.setItem("zt-topic", topicSuffix); } catch (e) {}
+function copy(text, btn){
+  const done = () => { btn.textContent = "Gekopieerd"; setTimeout(() => btn.textContent = "Kopieer", 1200); };
+  if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, () => select(btn));
+  else select(btn);
+}
+function select(btn){ const cell = btn.closest("tr").children[1]; const rg = document.createRange(); rg.selectNodeContents(cell); const s = getSelection(); s.removeAllRanges(); s.addRange(rg); }
+function render(){
+  const c = $("contract").value;
+  document.querySelectorAll("[data-show]").forEach(el => {
+    const k = el.dataset.show;
+    el.style.display = (k === c || (k === "notdynamic" && c !== "dynamic") || (k === "ev" && $("a-ev").checked)) ? "grid" : "none";
+  });
+  const tb = $("out"); tb.textContent = "";
+  for (const [name, value, kind] of rows()) {
+    const tr = document.createElement("tr");
+    const a = document.createElement("td"); a.textContent = name;
+    if (kind) { const k = document.createElement("div"); k.className = "kind"; k.textContent = "secret"; a.appendChild(k); }
+    const b = document.createElement("td"); b.textContent = value;
+    const d = document.createElement("td"); d.style.textAlign = "right";
+    const btn = document.createElement("button"); btn.type = "button"; btn.textContent = "Kopieer";
+    btn.addEventListener("click", () => copy(value, btn)); d.appendChild(btn);
+    tr.append(a, b, d); tb.appendChild(tr);
+  }
+  const repo = $("repo").value.trim().replace(/^https?:\/\/github\.com\//, "").replace(/\/$/, "");
+  const L = $("links"); L.textContent = "";
+  if (/^[\w.-]+\/[\w.-]+$/.test(repo)) {
+    for (const [txt, path] of [["Variabelen", "settings/variables/actions"], ["Secrets", "settings/secrets/actions"], ["Actions (test)", "actions/workflows/daily.yml"]]) {
+      const x = document.createElement("a"); x.href = `https://github.com/${repo}/${path}`; x.target = "_blank"; x.rel = "noopener"; x.textContent = txt + " ↗"; L.appendChild(x);
+    }
+  }
+}
+document.querySelectorAll("input,select").forEach(el => el.addEventListener("input", render));
+render();
+</script>
