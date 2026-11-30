@@ -1,0 +1,550 @@
+#!/usr/bin/env python3
+"""ZonTijd: one daily message with the cheapest times to run your appliances tomorrow.
+
+Uses only the Python standard library. All settings come from environment variables
+(GitHub Actions variables and secrets); see README.md for the full list.
+
+Data sources (free, no API key):
+  - Dutch day-ahead prices: EnergyZero, with Frank Energie as fallback
+  - Solar forecast: Forecast.Solar public API (optional)
+  - Weather: Open-Meteo (optional)
+Notifications: ntfy (phone app) and/or a Telegram bot.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+try:
+    TZ = ZoneInfo("Europe/Amsterdam")
+except Exception:  # e.g. a system without tzdata: fall back to the local time zone
+    TZ = datetime.now().astimezone().tzinfo
+UA = {"User-Agent": "zontijd-template/1.0"}
+
+
+# ---------------------------------------------------------------- settings
+
+def load_all_vars() -> None:
+    """GitHub Actions passes every repository variable as one JSON blob (ALL_VARS), so new
+    settings work without editing the workflow. Real environment variables win."""
+    try:
+        for k, v in json.loads(os.environ.get("ALL_VARS") or "{}").items():
+            os.environ.setdefault(k, str(v))
+    except ValueError:
+        print("ALL_VARS is not valid JSON; ignoring it", file=sys.stderr)
+
+
+def env_float(name: str, default: float) -> float:
+    raw = os.environ.get(name, "").strip().replace(",", ".")
+    return float(raw) if raw else default
+
+
+def env_str(name: str, default: str = "") -> str:
+    return os.environ.get(name, "").strip() or default
+
+
+def lang() -> str:
+    return "en" if env_str("LANGUAGE", "nl").lower().startswith("en") else "nl"
+
+
+# ---------------------------------------------------------------- texts (NL / EN)
+
+TEXT = {
+    "title": {"nl": "⚡ ZonTijd voor {day}", "en": "⚡ ZonTijd for {day}"},
+    "no_prices": {"nl": "De prijzen voor morgen zijn nog niet bekend.",
+                  "en": "Prices for tomorrow aren't published yet."},
+    "tomorrow": {"nl": "Morgen", "en": "Tomorrow"},
+    "sun_h": {"nl": "u zon", "en": "h sun"},
+    "rain": {"nl": "mm regen", "en": "mm rain"},
+    "solar": {"nl": "🔆 Verwachte zonnestroom: ongeveer {kwh:.0f} kWh",
+              "en": "🔆 Expected solar: about {kwh:.0f} kWh"},
+    "ev_sun": {"nl": "🚗☀️ Zonnig genoeg om de auto rond het middaguur op eigen zonnestroom te laden",
+               "en": "🚗☀️ Sunny enough to charge the car on your own solar around midday"},
+    "ev_night": {"nl": "🚗🌙 Weinig zon, laad de auto dus 's nachts",
+                 "en": "🚗🌙 Little sun, so charge the car at night"},
+    "solar_share": {"nl": "{p:.0%} zon", "en": "{p:.0%} solar"},
+    "saves": {"nl": "bespaart ~€{eur:.2f} t.o.v. duurste moment", "en": "saves ~€{eur:.2f} vs worst time"},
+    "switch": {"nl": "(Vast tarief tot {d}, daarna dynamische prijzen)",
+               "en": "(Fixed rates until {d}, dynamic prices after that)"},
+    "avoid": {"nl": "🚫 Liever niet: ", "en": "🚫 Avoid: "},
+    "range": {"nl": "Goedkoopste uur {h}:00 voor €{lo:.2f}/kWh, duurste €{hi:.2f}/kWh (schatting all-in)",
+              "en": "Cheapest hour {h}:00 at €{lo:.2f}/kWh, priciest €{hi:.2f}/kWh (all-in estimate)"},
+    "negative": {"nl": "💸 Negatieve prijzen {a}:00–{b}:00. Gebruik dan stroom!",
+                 "en": "💸 Negative market prices {a}:00–{b}:00. Use power then!"},
+    "flat_nosun": {"nl": "Je stroomprijs is de hele dag gelijk en er is geen zonneprognose, dus het tijdstip maakt niet uit.",
+                   "en": "Your price is the same all day and there is no solar forecast, so timing doesn't matter."},
+    "flat": {"nl": "Je stroomprijs is de hele dag gelijk, dus de tijden hierboven volgen de zon.",
+             "en": "Your price is the same all day, so the times above follow the sun."},
+}
+
+DAYS = {"nl": ["maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"],
+        "en": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]}
+MONTHS = {"nl": ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"],
+          "en": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]}
+
+
+def t(key: str, **kw) -> str:
+    return TEXT[key][lang()].format(**kw)
+
+
+def fmt_day(d: date) -> str:
+    return f"{DAYS[lang()][d.weekday()]} {d.day} {MONTHS[lang()][d.month - 1]}"
+
+
+# ---------------------------------------------------------------- appliances
+
+@dataclass
+class Appliance:
+    key: str
+    name: str
+    emoji: str
+    hours: int          # how long it runs
+    kwh: float          # energy per run
+    earliest: int       # earliest start hour (local)
+    latest_end: int     # must be finished by this hour (local, 24 = midnight)
+
+    @property
+    def kw(self) -> float:
+        return self.kwh / self.hours
+
+
+# key: (NL name, EN name, emoji, hours, kWh, needs someone at home to start it)
+KNOWN_APPLIANCES = {
+    "washer": ("Wasmachine", "Washer", "👕", 2, 1.0, True),
+    "dryer": ("Droger", "Dryer", "🌀", 2, 2.5, True),
+    "dishwasher": ("Vaatwasser", "Dishwasher", "🍽️", 2, 1.2, False),
+    "ev": ("Auto laden", "EV charging", "🚗", 4, 30.0, False),
+    "boiler": ("Boiler", "Water heater", "🚿", 2, 3.0, False),
+}
+
+
+def appliances_from_env() -> list[Appliance]:
+    """APPLIANCES is a comma list, e.g. "washer,dryer,ev". Each can be tuned with
+    <KEY>_HOURS, <KEY>_KWH, <KEY>_FROM and <KEY>_UNTIL (e.g. EV_KWH=20)."""
+    keys = [k.strip().lower() for k in env_str("APPLIANCES", "washer,dryer,dishwasher").split(",") if k.strip()]
+    hands_from, hands_until = int(env_float("HANDS_ON_FROM", 7)), int(env_float("HANDS_ON_UNTIL", 23))
+    out = []
+    for key in keys:
+        if key not in KNOWN_APPLIANCES:
+            print(f"Unknown appliance '{key}' (known: {', '.join(KNOWN_APPLIANCES)})", file=sys.stderr)
+            continue
+        nl, en, emoji, hours, kwh, hands_on = KNOWN_APPLIANCES[key]
+        p = key.upper()
+        out.append(Appliance(
+            key, nl if lang() == "nl" else en, emoji,
+            int(env_float(f"{p}_HOURS", hours)), env_float(f"{p}_KWH", kwh),
+            int(env_float(f"{p}_FROM", hands_from if hands_on else 0)),
+            int(env_float(f"{p}_UNTIL", hands_until if hands_on else 24)),
+        ))
+    return out
+
+
+# ---------------------------------------------------------------- data fetching
+
+def http_json(url: str, body: dict | None = None) -> dict:
+    data = json.dumps(body).encode() if body is not None else None
+    headers = {**UA, "Accept": "application/json"}
+    if data is not None:
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=data, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return json.load(resp)
+    except urllib.error.HTTPError as exc:
+        detail = exc.read()[:300].decode("utf-8", "replace")
+        raise RuntimeError(f"HTTP {exc.code} from {url.split('?')[0]}: {detail}") from exc
+
+
+def fetch_energyzero(start: datetime, end: datetime) -> dict[datetime, float]:
+    q = urllib.parse.urlencode({
+        "fromDate": start.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+        "toDate": end.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.999Z"),
+        "tillDate": end.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.999Z"),
+        "interval": 4,      # hourly
+        "usageType": 1,     # electricity
+        "inclBtw": "false",
+    })
+    data = http_json(f"https://api.energyzero.nl/v1/energyprices?{q}")
+    return to_hourly(data.get("Prices", []))
+
+
+def fetch_frank(start: datetime, end: datetime) -> dict[datetime, float]:
+    """Frank Energie's public GraphQL API (no key). marketPrice is EUR/kWh excl. VAT and tax."""
+    day_after = (end + timedelta(seconds=1)).date()
+    query = (f'query {{ marketPrices(startDate: "{start.date().isoformat()}", endDate: "{day_after.isoformat()}") '
+             "{ electricityPrices { from till marketPrice } } }")
+    data = http_json("https://graphql.frankenergie.nl/", {"query": query})
+    if data.get("errors"):
+        raise RuntimeError(f"Frank Energie API error: {data['errors']}")
+    rows = data["data"]["marketPrices"]["electricityPrices"]
+    return to_hourly([{"readingDate": r["from"], "price": r["marketPrice"]} for r in rows])
+
+
+def fetch_dynamic_prices(start: datetime, end: datetime) -> dict[datetime, float]:
+    """Hourly market price in EUR/kWh, excl. VAT and energy tax, keyed by local hour start."""
+    for name, fn in (("EnergyZero", fetch_energyzero), ("Frank Energie", fetch_frank)):
+        try:
+            prices = fn(start, end)
+        except Exception as exc:
+            print(f"Price source {name} failed: {exc}", file=sys.stderr)
+            continue
+        if prices:
+            print(f"Prices from {name}: {len(prices)} hours", file=sys.stderr)
+            return prices
+        print(f"Price source {name} returned no prices", file=sys.stderr)
+    return {}
+
+
+def to_hourly(rows: list[dict]) -> dict[datetime, float]:
+    """Average any sub-hourly (e.g. 15-minute) prices into local clock hours."""
+    buckets: dict[datetime, list[float]] = {}
+    for row in rows:
+        ts = datetime.fromisoformat(row["readingDate"].replace("Z", "+00:00")).astimezone(TZ)
+        hour = ts.replace(minute=0, second=0, microsecond=0)
+        buckets.setdefault(hour, []).append(float(row["price"]))
+    return {h: sum(v) / len(v) for h, v in sorted(buckets.items())}
+
+
+# ---------------------------------------------------------------- contract types
+#
+# CONTRACT = dynamic  -> hourly day-ahead prices (default)
+# CONTRACT = fixed    -> one price all day (FIXED_PRICE, incl. VAT); only the sun matters
+# CONTRACT = dayNight -> time-of-use bands in TOU_RATES, e.g. "23-7=0.21,*=0.27" (incl. VAT)
+# DYNAMIC_FROM = YYYY-MM-DD switches a fixed/dayNight contract to dynamic on that date.
+
+def contract() -> str:
+    c = env_str("CONTRACT", "dynamic").lower().replace("-", "").replace("_", "")
+    return {"daynight": "tou", "tou": "tou", "fixed": "fixed", "vast": "fixed"}.get(c, "dynamic")
+
+
+def dynamic_from() -> date | None:
+    if contract() == "dynamic":
+        return None
+    raw = env_str("DYNAMIC_FROM")
+    return date.fromisoformat(raw) if raw else None
+
+
+def rate_table() -> tuple[dict[int, float], float]:
+    """All-in rate per local hour (incl. VAT) for fixed and day/night contracts."""
+    if contract() == "fixed":
+        return {}, env_float("FIXED_PRICE", 0.27)
+    table: dict[int, float] = {}
+    default = 0.27
+    for part in env_str("TOU_RATES", "23-7=0.21,*=0.27").split(","):
+        hours, price = part.split("=")
+        price_f = float(price.replace(";", "."))
+        if hours.strip() == "*":
+            default = price_f
+            continue
+        a, b = (int(x) for x in hours.split("-"))
+        span = range(a, b) if a < b else list(range(a, 24)) + list(range(0, b))   # 23-7 wraps midnight
+        for h in span:
+            table[h] = price_f
+    return table, default
+
+
+def contract_prices(start: datetime, end: datetime, tariff: "Tariff") -> dict[datetime, float]:
+    """Fixed or day/night rates, expressed as an equivalent market price so the cost maths stays the same."""
+    table, default = rate_table()
+    out: dict[datetime, float] = {}
+    h = start.astimezone(TZ).replace(minute=0, second=0, microsecond=0)
+    while h <= end:
+        all_in = table.get(h.hour, default)
+        out[h] = all_in / (1 + tariff.vat) - tariff.markup - tariff.energy_tax
+        h = (h + timedelta(hours=1)).astimezone(TZ)
+    return out
+
+
+def fetch_market_prices(start: datetime, end: datetime, tariff: "Tariff") -> dict[datetime, float]:
+    if contract() == "dynamic":
+        return fetch_dynamic_prices(start, end)
+    switch = dynamic_from()
+    prices = contract_prices(start, end, tariff)
+    if switch and end.astimezone(TZ).date() >= switch:
+        prices = {h: p for h, p in prices.items() if h.date() < switch}
+        prices.update({h: p for h, p in fetch_dynamic_prices(start, end).items() if h.date() >= switch})
+    return dict(sorted(prices.items()))
+
+
+def is_dynamic_on(day: date) -> bool:
+    if contract() == "dynamic":
+        return True
+    switch = dynamic_from()
+    return bool(switch and day >= switch)
+
+
+# ---------------------------------------------------------------- solar
+
+def fetch_solar_kw(lat: float, lon: float, tilt: float, azimuth: float, kwp: float) -> dict[datetime, float]:
+    """Expected average solar output (kW) per local hour, from Forecast.Solar."""
+    url = f"https://api.forecast.solar/estimate/watthours/period/{lat}/{lon}/{tilt}/{azimuth}/{kwp}"
+    return solar_from_period(http_json(url).get("result", {}))
+
+
+def solar_from_period(result: dict[str, float]) -> dict[datetime, float]:
+    """Forecast.Solar 'watthours/period' gives Wh produced in the period ending at each timestamp."""
+    out: dict[datetime, float] = {}
+    for stamp, wh in result.items():
+        end = datetime.strptime(stamp, "%Y-%m-%d %H:%M:%S").replace(tzinfo=TZ)
+        hour = (end - timedelta(seconds=1)).replace(minute=0, second=0, microsecond=0)
+        out[hour] = out.get(hour, 0.0) + float(wh) / 1000.0
+    return out
+
+
+# ---------------------------------------------------------------- pricing model
+
+@dataclass
+class Tariff:
+    markup: float          # supplier markup per kWh, excl. VAT
+    energy_tax: float      # energiebelasting per kWh, excl. VAT
+    vat: float             # 0.21
+    net_metering: bool     # salderingsregeling (ends 1 Jan 2027)
+
+    def import_price(self, market: float) -> float:
+        return (market + self.markup + self.energy_tax) * (1 + self.vat)
+
+    def solar_value(self, market: float) -> float:
+        """What a kWh of your own solar is 'worth' if you export it instead of using it."""
+        if self.net_metering:
+            return self.import_price(market)   # netted 1:1, so using it or exporting is the same
+        return max(market, 0.0) * env_float("EXPORT_SHARE", 1.0)
+
+
+def tariff_from_env(today: date) -> Tariff:
+    nm_raw = env_str("NET_METERING", "auto").lower()
+    net_metering = today < date(2027, 1, 1) if nm_raw == "auto" else nm_raw in ("1", "true", "yes", "ja")
+    return Tariff(
+        markup=env_float("SUPPLIER_MARKUP", 0.02),
+        energy_tax=env_float("ENERGY_TAX", 0.0916),
+        vat=env_float("VAT", 0.21),
+        net_metering=net_metering,
+    )
+
+
+def hour_cost(kw: float, market: float, solar_kw: float, tariff: Tariff) -> float:
+    from_solar = min(kw, solar_kw)
+    from_grid = kw - from_solar
+    return from_grid * tariff.import_price(market) + from_solar * tariff.solar_value(market)
+
+
+@dataclass
+class Slot:
+    start: datetime
+    hours: int
+    cost: float
+    solar_share: float
+    worst_cost: float
+
+
+def all_slots(app: Appliance, prices: dict[datetime, float], solar: dict[datetime, float],
+              tariff: Tariff) -> list[Slot]:
+    hours = sorted(prices)
+    options: list[Slot] = []
+    for i in range(len(hours) - app.hours + 1):
+        window = hours[i:i + app.hours]
+        if any(window[k + 1] - window[k] != timedelta(hours=1) for k in range(len(window) - 1)):
+            continue
+        start = window[0]
+        if start.hour < app.earliest or start.hour + app.hours > app.latest_end:
+            continue
+        cost = sum(hour_cost(app.kw, prices[h], solar.get(h, 0.0), tariff) for h in window)
+        sol = sum(min(app.kw, solar.get(h, 0.0)) for h in window)
+        options.append(Slot(start, app.hours, cost, sol / app.kwh if app.kwh else 0, 0))
+    worst = max((o.cost for o in options), default=0)
+    for o in options:
+        o.worst_cost = worst
+    return options
+
+
+def best_slot(app: Appliance, prices, solar, tariff) -> Slot | None:
+    options = all_slots(app, prices, solar, tariff)
+    return min(options, key=lambda s: s.cost) if options else None
+
+
+def best_pair(first: Appliance, second: Appliance, prices, solar, tariff) -> tuple[Slot, Slot] | None:
+    """Best washer + dryer combination, with the dryer starting after the washer finishes."""
+    a_opts = all_slots(first, prices, solar, tariff)
+    b_opts = all_slots(second, prices, solar, tariff)
+    pairs = [(a, b) for a in a_opts for b in b_opts if b.start >= a.start + timedelta(hours=a.hours)]
+    return min(pairs, key=lambda ab: ab[0].cost + ab[1].cost) if pairs else None
+
+
+def expensive_hours(prices: dict[datetime, float], n: int = 3) -> list[datetime]:
+    return sorted(sorted(prices, key=prices.get, reverse=True)[:n])
+
+
+# ---------------------------------------------------------------- weather
+
+WEATHER = [  # WMO weather codes used by Open-Meteo: (codes, emoji, NL, EN)
+    ((0,), "☀️", "zonnig", "sunny"), ((1,), "🌤️", "overwegend zonnig", "mostly sunny"),
+    ((2,), "⛅", "half bewolkt", "partly cloudy"), ((3,), "☁️", "bewolkt", "cloudy"),
+    ((45, 48), "🌫️", "mistig", "foggy"), ((51, 53, 55, 56, 57), "🌦️", "motregen", "drizzle"),
+    ((61, 63, 65, 66, 67, 80, 81, 82), "🌧️", "regen", "rain"),
+    ((71, 73, 75, 77, 85, 86), "🌨️", "sneeuw", "snow"), ((95, 96, 99), "⛈️", "onweer", "thunderstorms"),
+]
+
+
+def fetch_weather(lat: float, lon: float, day: date) -> dict | None:
+    """Tomorrow's weather from Open-Meteo (free, no key)."""
+    q = urllib.parse.urlencode({
+        "latitude": lat, "longitude": lon, "timezone": "Europe/Amsterdam", "forecast_days": 3,
+        "daily": "weather_code,temperature_2m_max,precipitation_sum,sunshine_duration",
+    })
+    d = http_json(f"https://api.open-meteo.com/v1/forecast?{q}")["daily"]
+    if day.isoformat() not in d["time"]:
+        return None
+    i = d["time"].index(day.isoformat())
+    return {"code": int(d["weather_code"][i]), "temp": d["temperature_2m_max"][i],
+            "rain": d["precipitation_sum"][i], "sun_h": (d["sunshine_duration"][i] or 0) / 3600}
+
+
+def weather_lines(w: dict | None, solar_kwh: float | None, ev_kwh: float | None, net_metering: bool) -> list[str]:
+    out = []
+    if w:
+        emoji, text = next(((e, nl if lang() == "nl" else en) for codes, e, nl, en in WEATHER
+                            if w["code"] in codes), ("🌡️", "wisselend" if lang() == "nl" else "mixed"))
+        line = f"{emoji} {t('tomorrow')}: {text}, {w['temp']:.0f}°C, {w['sun_h']:.1f} {t('sun_h')}"
+        if w["rain"] >= 0.5:
+            line += f", {w['rain']:.0f} {t('rain')}"
+        out.append(line)
+    if solar_kwh is not None:
+        out.append(t("solar", kwh=solar_kwh))
+        if ev_kwh is not None:
+            # With net metering (until 31 Dec 2026) exported solar earns the full rate back,
+            # so the cheap night rate still beats charging on solar; the tip only applies after.
+            if not net_metering and solar_kwh >= max(6.0, ev_kwh * 0.3):
+                out.append(t("ev_sun"))
+            elif solar_kwh < 2:
+                out.append(t("ev_night"))
+    return out
+
+
+# ---------------------------------------------------------------- message
+
+def fmt_range(start: datetime, hours: int) -> str:
+    end = start + timedelta(hours=hours)
+    return f"{start:%H:%M}–{end:%H:%M}"
+
+
+def build_message(day: date, apps: list[Appliance], prices: dict[datetime, float],
+                  solar: dict[datetime, float], tariff: Tariff, weather: dict | None = None) -> str:
+    lines = [t("title", day=fmt_day(day))]
+    if not prices:
+        return lines[0] + "\n" + t("no_prices")
+    day_solar = sum(kw for h, kw in solar.items() if h.date() == day) if solar else None
+    ev = next((a for a in apps if a.key == "ev"), None)
+    lines += weather_lines(weather, day_solar, ev.kwh if ev else None, tariff.net_metering)
+
+    chosen: dict[str, Slot] = {}
+    by_key = {a.key: a for a in apps}
+    if "washer" in by_key and "dryer" in by_key:
+        pair = best_pair(by_key["washer"], by_key["dryer"], prices, solar, tariff)
+        if pair:
+            chosen["washer"], chosen["dryer"] = pair
+    for app in apps:
+        slot = chosen.get(app.key) or best_slot(app, prices, solar, tariff)
+        if not slot:
+            continue
+        extra = []
+        if slot.solar_share >= 0.25:
+            extra.append(t("solar_share", p=slot.solar_share))
+        saving = slot.worst_cost - slot.cost
+        if saving >= 0.05:
+            extra.append(t("saves", eur=saving))
+        tail = f" ({', '.join(extra)})" if extra else ""
+        lines.append(f"{app.emoji} {app.name}: {fmt_range(slot.start, slot.hours)}{tail}")
+
+    switch = dynamic_from()
+    if switch and day < switch:
+        lines.append(t("switch", d=fmt_day(switch)))
+
+    flat = max(prices.values()) - min(prices.values()) < 0.001
+    if flat:
+        lines.append(t("flat") if day_solar else t("flat_nosun"))
+        return "\n".join(lines)
+
+    peaks = expensive_hours(prices)
+    if is_dynamic_on(day):   # with fixed bands every peak hour costs the same, so this adds nothing
+        lines.append(t("avoid") + ", ".join(f"{h:%H}:00" for h in peaks))
+    cheapest = min(prices, key=prices.get)
+    lines.append(t("range", h=f"{cheapest:%H}", lo=tariff.import_price(prices[cheapest]),
+                   hi=tariff.import_price(prices[peaks[0]])))
+    if is_dynamic_on(day) and any(p < 0 for p in prices.values()):
+        neg = [h for h in sorted(prices) if prices[h] < 0]
+        lines.append(t("negative", a=f"{neg[0]:%H}", b=f"{neg[-1] + timedelta(hours=1):%H}"))
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------- notify
+
+def send_ntfy(topic: str, text: str, server: str = "https://ntfy.sh") -> None:
+    req = urllib.request.Request(
+        f"{server.rstrip('/')}/{urllib.parse.quote(topic)}",
+        data=text.encode("utf-8"),
+        headers={**UA, "Title": "ZonTijd", "Tags": "zap"},
+        method="POST",
+    )
+    urllib.request.urlopen(req, timeout=30).read()
+
+
+def send_telegram(token: str, chat_id: str, text: str) -> None:
+    body = urllib.parse.urlencode({"chat_id": chat_id, "text": text}).encode()
+    req = urllib.request.Request(f"https://api.telegram.org/bot{token}/sendMessage", data=body, headers=UA)
+    urllib.request.urlopen(req, timeout=30).read()
+
+
+# ---------------------------------------------------------------- main
+
+def main() -> int:
+    load_all_vars()
+    now = datetime.now(TZ)
+    day = now.date() + timedelta(days=1)
+    start = datetime.combine(day, datetime.min.time(), TZ)
+    end = start + timedelta(days=1) - timedelta(seconds=1)
+    tariff = tariff_from_env(now.date())
+
+    prices = {h: p for h, p in fetch_market_prices(start, end, tariff).items() if h.date() == day}
+    if not prices:
+        print("No prices for tomorrow yet (or all price sources failed). Not sending a message.", file=sys.stderr)
+        return 1
+
+    solar: dict[datetime, float] = {}
+    if env_str("LAT") and env_str("LON") and env_str("KWP"):
+        try:
+            solar = fetch_solar_kw(env_float("LAT", 0), env_float("LON", 0), env_float("TILT", 35),
+                                   env_float("AZIMUTH", 0), env_float("KWP", 0))
+        except Exception as exc:  # solar is a nice-to-have; prices still work without it
+            print(f"Solar forecast unavailable: {exc}", file=sys.stderr)
+
+    weather = None
+    if env_str("LAT") and env_str("LON"):
+        try:
+            weather = fetch_weather(env_float("LAT", 0), env_float("LON", 0), day)
+        except Exception as exc:
+            print(f"Weather unavailable: {exc}", file=sys.stderr)
+
+    msg = build_message(day, appliances_from_env(), prices, solar, tariff, weather)
+    print(msg)
+
+    sent = False
+    if env_str("NTFY_TOPIC"):
+        send_ntfy(env_str("NTFY_TOPIC"), msg, env_str("NTFY_SERVER", "https://ntfy.sh"))
+        sent = True
+    if env_str("TELEGRAM_BOT_TOKEN") and env_str("TELEGRAM_CHAT_ID"):
+        send_telegram(env_str("TELEGRAM_BOT_TOKEN"), env_str("TELEGRAM_CHAT_ID"), msg)
+        sent = True
+    if not sent:
+        print("No notification channel set (NTFY_TOPIC or TELEGRAM_*); printed only.", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

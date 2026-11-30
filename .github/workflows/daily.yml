@@ -1,0 +1,27 @@
+name: ZonTijd daily
+
+on:
+  schedule:
+    # 13:30 UTC = 14:30 Dutch winter time / 15:30 summer time.
+    # Next-day prices are published around 13:00 Dutch time.
+    - cron: "30 13 * * *"
+  workflow_dispatch: {}   # the "Run workflow" button, to send a test message
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Send tomorrow's plan
+        run: python zontijd.py
+        env:
+          # Every repository variable (Settings > Secrets and variables > Actions > Variables)
+          ALL_VARS: ${{ toJSON(vars) }}
+          # Notification channel (secrets, so nobody else can read them)
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
