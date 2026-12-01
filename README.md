@@ -63,7 +63,7 @@ Eén ZonTijd kan berichten sturen voor jou én voor vrienden. Zet vrienden niet 
 2. Stuur je vriend de link naar het instellingenformulier. Je vriend kiest "Makkelijk", vult het in en stuurt je de code.
 3. In je kopie: **Add file → Create new file**. Naam: `friends/jan.json`. Plak alleen de regel die met `{` begint. Klik **Commit changes**.
 
-Vanaf de volgende middag krijgt Jan elk dag zijn eigen bericht. Verwijder het bestand om te stoppen. Je vriend deelt hiermee zijn ongeveer-locatie en contract met jou; er gaat niets naar anderen.
+Vanaf de volgende middag krijgt Jan elke dag zijn eigen bericht. Verwijder het bestand om te stoppen. Je vriend deelt hiermee zijn ongeveer-locatie en contract met jou; er gaat niets naar anderen.
 
 ## Leveranciers
 
