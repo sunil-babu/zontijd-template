@@ -13,6 +13,8 @@ Notifications: ntfy (phone app) and/or a Telegram bot.
 
 from __future__ import annotations
 
+import functools
+import glob
 import json
 import os
 import sys
@@ -32,23 +34,31 @@ UA = {"User-Agent": "zontijd-template/1.0"}
 
 # ---------------------------------------------------------------- settings
 
-def load_all_vars() -> None:
+# Settings for the household being processed right now: the repo owner's environment,
+# or one friend's file from friends/ (see run_friends).
+SETTINGS: dict[str, str] = {}
+
+
+def load_all_vars() -> dict[str, str]:
     """GitHub Actions passes every repository variable as one JSON blob (ALL_VARS), so new
     settings work without editing the workflow. Real environment variables win."""
+    out: dict[str, str] = {}
     try:
-        for k, v in json.loads(os.environ.get("ALL_VARS") or "{}").items():
-            os.environ.setdefault(k, str(v))
+        out.update({k: str(v) for k, v in json.loads(os.environ.get("ALL_VARS") or "{}").items()})
     except ValueError:
         print("ALL_VARS is not valid JSON; ignoring it", file=sys.stderr)
+    out.update(os.environ)
+    out.pop("ALL_VARS", None)
+    return out
 
 
 def env_float(name: str, default: float) -> float:
-    raw = os.environ.get(name, "").strip().replace(",", ".")
+    raw = str(SETTINGS.get(name, "")).strip().replace(",", ".")
     return float(raw) if raw else default
 
 
 def env_str(name: str, default: str = "") -> str:
-    return os.environ.get(name, "").strip() or default
+    return str(SETTINGS.get(name, "")).strip() or default
 
 
 def lang() -> str:
@@ -188,6 +198,7 @@ def fetch_frank(start: datetime, end: datetime) -> dict[datetime, float]:
     return to_hourly([{"readingDate": r["from"], "price": r["marketPrice"]} for r in rows])
 
 
+@functools.lru_cache(maxsize=4)
 def fetch_dynamic_prices(start: datetime, end: datetime) -> dict[datetime, float]:
     """Hourly market price in EUR/kWh, excl. VAT and energy tax, keyed by local hour start."""
     for name, fn in (("EnergyZero", fetch_energyzero), ("Frank Energie", fetch_frank)):
@@ -283,6 +294,7 @@ def is_dynamic_on(day: date) -> bool:
 
 # ---------------------------------------------------------------- solar
 
+@functools.lru_cache(maxsize=64)
 def fetch_solar_kw(lat: float, lon: float, tilt: float, azimuth: float, kwp: float) -> dict[datetime, float]:
     """Expected average solar output (kW) per local hour, from Forecast.Solar."""
     url = f"https://api.forecast.solar/estimate/watthours/period/{lat}/{lon}/{tilt}/{azimuth}/{kwp}"
@@ -299,6 +311,46 @@ def solar_from_period(result: dict[str, float]) -> dict[datetime, float]:
     return out
 
 
+# ---------------------------------------------------------------- suppliers
+#
+# Approximate fees per kWh, excl. VAT, as published around Nov 2026. Suppliers change
+# these often: SUPPLIER_MARKUP, FEEDIN_ADJ and EXPORT_PRICE override them.
+#   markup     - added to the market price for every kWh you buy (dynamic contracts)
+#   feedin     - added to the market price for every kWh you export after net metering
+#                ends on 1 Jan 2027 (negative = feed-in costs, positive = bonus)
+#   export     - net amount per exported kWh on a fixed contract from 2027
+#                (feed-in fee minus feed-in costs)
+SUPPLIERS = {
+    #               name             markup   feedin   export
+    "anwb":        ("ANWB Energie",   0.0149,  0.0,     None),
+    "budget":      ("Budget Energie", None,    0.0,     0.025),
+    "coolblue":    ("Coolblue Energie", None,  0.0,     None),
+    "easyenergy":  ("easyEnergy",     0.018,   0.0,     None),
+    "eneco":       ("Eneco",          None,    None,    0.0468),
+    "energiedirect": ("Energiedirect", 0.0169, -0.0169, None),
+    "essent":      ("Essent",         None,    None,    0.0308),
+    "frank":       ("Frank Energie",  0.0150,  0.0150,  None),
+    "greenchoice": ("Greenchoice",    None,    None,    0.0025),
+    "nextenergy":  ("NextEnergy",     0.0174, -0.0174,  None),
+    "pure":        ("Pure Energie",   None,    None,    0.0025),
+    "tibber":      ("Tibber",         0.0149, -0.0149,  None),
+    "vandebron":   ("Vandebron",      None,   -0.0136,  0.0025),
+    "vattenfall":  ("Vattenfall",     None,    None,    0.0408),
+    "zonneplan":   ("Zonneplan",      0.0165,  0.0165,  None),
+}
+
+
+def supplier_value(field: int, default: float) -> float:
+    entry = SUPPLIERS.get(env_str("SUPPLIER").lower().replace(" ", ""))
+    value = entry[field] if entry else None
+    return default if value is None else value
+
+
+def energy_tax_for(day: date) -> float:
+    """Energiebelasting on electricity per kWh, excl. VAT (2026: 0.1108 and 2027: 0.1065 incl. VAT)."""
+    return 0.0880 if day.year >= 2027 else 0.0916
+
+
 # ---------------------------------------------------------------- pricing model
 
 @dataclass
@@ -307,6 +359,8 @@ class Tariff:
     energy_tax: float      # energiebelasting per kWh, excl. VAT
     vat: float             # 0.21
     net_metering: bool     # salderingsregeling (ends 1 Jan 2027)
+    feedin_adj: float = 0.0          # dynamic: added to market price per exported kWh
+    export_price: float | None = None   # fixed contracts: net amount per exported kWh
 
     def import_price(self, market: float) -> float:
         return (market + self.markup + self.energy_tax) * (1 + self.vat)
@@ -315,17 +369,22 @@ class Tariff:
         """What a kWh of your own solar is 'worth' if you export it instead of using it."""
         if self.net_metering:
             return self.import_price(market)   # netted 1:1, so using it or exporting is the same
-        return max(market, 0.0) * env_float("EXPORT_SHARE", 1.0)
+        if self.export_price is not None:
+            return self.export_price
+        return market + self.feedin_adj
 
 
 def tariff_from_env(today: date) -> Tariff:
     nm_raw = env_str("NET_METERING", "auto").lower()
     net_metering = today < date(2027, 1, 1) if nm_raw == "auto" else nm_raw in ("1", "true", "yes", "ja")
     return Tariff(
-        markup=env_float("SUPPLIER_MARKUP", 0.02),
-        energy_tax=env_float("ENERGY_TAX", 0.0916),
+        markup=env_float("SUPPLIER_MARKUP", supplier_value(1, 0.02)),
+        energy_tax=env_float("ENERGY_TAX", energy_tax_for(today)),
         vat=env_float("VAT", 0.21),
         net_metering=net_metering,
+        feedin_adj=env_float("FEEDIN_ADJ", supplier_value(2, 0.0)),
+        export_price=(None if is_dynamic_on(today) and not env_str("EXPORT_PRICE")
+                      else env_float("EXPORT_PRICE", supplier_value(3, 0.03))),
     )
 
 
@@ -392,6 +451,7 @@ WEATHER = [  # WMO weather codes used by Open-Meteo: (codes, emoji, NL, EN)
 ]
 
 
+@functools.lru_cache(maxsize=64)
 def fetch_weather(lat: float, lon: float, day: date) -> dict | None:
     """Tomorrow's weather from Open-Meteo (free, no key)."""
     q = urllib.parse.urlencode({
@@ -503,8 +563,8 @@ def send_telegram(token: str, chat_id: str, text: str) -> None:
 
 # ---------------------------------------------------------------- main
 
-def main() -> int:
-    load_all_vars()
+def run_household(label: str) -> bool:
+    """Build and send tomorrow's message for the household in SETTINGS. True if sent."""
     now = datetime.now(TZ)
     day = now.date() + timedelta(days=1)
     start = datetime.combine(day, datetime.min.time(), TZ)
@@ -513,8 +573,8 @@ def main() -> int:
 
     prices = {h: p for h, p in fetch_market_prices(start, end, tariff).items() if h.date() == day}
     if not prices:
-        print("No prices for tomorrow yet (or all price sources failed). Not sending a message.", file=sys.stderr)
-        return 1
+        print(f"[{label}] No prices for tomorrow yet (or all price sources failed).", file=sys.stderr)
+        return False
 
     solar: dict[datetime, float] = {}
     if env_str("LAT") and env_str("LON") and env_str("KWP"):
@@ -532,7 +592,7 @@ def main() -> int:
             print(f"Weather unavailable: {exc}", file=sys.stderr)
 
     msg = build_message(day, appliances_from_env(), prices, solar, tariff, weather)
-    print(msg)
+    print(f"--- {label}\n{msg}")
 
     sent = False
     if env_str("NTFY_TOPIC"):
@@ -542,8 +602,45 @@ def main() -> int:
         send_telegram(env_str("TELEGRAM_BOT_TOKEN"), env_str("TELEGRAM_CHAT_ID"), msg)
         sent = True
     if not sent:
-        print("No notification channel set (NTFY_TOPIC or TELEGRAM_*); printed only.", file=sys.stderr)
-    return 0
+        print(f"[{label}] No notification channel set (NTFY_TOPIC or TELEGRAM_*); printed only.", file=sys.stderr)
+    return sent
+
+
+def load_friends(folder: str = "friends") -> list[tuple[str, dict[str, str]]]:
+    """Friends without GitHub: one JSON file per household in friends/, made with the setup form."""
+    out = []
+    for path in sorted(glob.glob(os.path.join(folder, "*.json"))):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                data = json.load(fh)
+            out.append((os.path.basename(path)[:-5], {k: str(v) for k, v in data.items()}))
+        except (OSError, ValueError) as exc:
+            print(f"Skipping {path}: {exc}", file=sys.stderr)
+    return out
+
+
+def main() -> int:
+    global SETTINGS
+    owner = load_all_vars()
+    households: list[tuple[str, dict[str, str]]] = []
+    if owner.get("NTFY_TOPIC", "").strip() or owner.get("TELEGRAM_BOT_TOKEN", "").strip():
+        households.append(("you", owner))
+    shared = {k: owner[k] for k in ("NTFY_SERVER",) if owner.get(k)}
+    households += [(name, {**shared, **cfg}) for name, cfg in load_friends()]
+    if not households:
+        households.append(("you", owner))   # nothing configured: print a sample message only
+
+    failures = 0
+    for label, cfg in households:
+        SETTINGS = cfg
+        try:
+            ok = run_household(label)
+        except Exception as exc:   # one friend's bad settings must not stop the others
+            print(f"[{label}] failed: {exc}", file=sys.stderr)
+            ok = False
+        failures += 0 if ok else 1
+    print(f"Done: {len(households) - failures} of {len(households)} messages sent.", file=sys.stderr)
+    return 1 if failures == len(households) else 0
 
 
 if __name__ == "__main__":

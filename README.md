@@ -2,7 +2,10 @@
 
 Elke middag één bericht op je telefoon met de goedkoopste tijden om morgen de wasmachine, droger, vaatwasser of auto te laden. ZonTijd kijkt naar de stroomprijzen van morgen, je eigen zonnepanelen en het weer.
 
-Gratis: het draait op GitHub Actions in je eigen (privé) kopie, zonder server en zonder account bij ons.
+Gratis: het draait op GitHub Actions, zonder server. Er zijn twee manieren:
+
+- **Makkelijk (zonder GitHub):** een vriend vult het instellingenformulier in, stuurt jou de code en installeert ntfy. Jij zet de code in je eigen ZonTijd. Zie [Vrienden zonder GitHub](#vrienden-zonder-github).
+- **Zelf:** iemand maakt een eigen kopie van deze repo. Zie [Installeren](#installeren-ongeveer-15-minuten).
 
 *English version below.*
 
@@ -39,7 +42,8 @@ Alles is optioneel, behalve `NTFY_TOPIC` (of Telegram). Getallen mogen met punt 
 | `TOU_RATES` | `23-7=0.21,*=0.27` | Alleen bij `dayNight`: prijs per kWh **incl. btw** per tijdvak; `*` is de rest van de dag |
 | `FIXED_PRICE` | `0.27` | Alleen bij `fixed`: je prijs per kWh incl. btw |
 | `DYNAMIC_FROM` | `2027-02-01` | Bij `dayNight`/`fixed`: datum waarop je overstapt naar dynamisch. ZonTijd schakelt dan zelf om |
-| `SUPPLIER_MARKUP` | `0.02` | Bij dynamisch: inkoopvergoeding van je leverancier per kWh **excl. btw** (staat in je contract) |
+| `SUPPLIER` | `tibber` | Je leverancier, voor de juiste opslag en terugleververgoeding: `anwb`, `budget`, `coolblue`, `easyenergy`, `eneco`, `energiedirect`, `essent`, `frank`, `greenchoice`, `nextenergy`, `pure`, `tibber`, `vandebron`, `vattenfall`, `zonneplan` |
+| `SUPPLIER_MARKUP` | `0.02` | Bij dynamisch: inkoopvergoeding per kWh **excl. btw**. Alleen nodig als je leverancier niet in de lijst staat of je het precies weet |
 | `APPLIANCES` | `washer,dryer,ev` | Welke apparaten: `washer`, `dryer`, `dishwasher`, `ev`, `boiler` |
 | `LAT` / `LON` | `52.26` / `4.63` | Locatie (2 decimalen is genoeg). Nodig voor zon en weer |
 | `KWP` | `4.3` | Vermogen van je panelen in kWp (aantal panelen × wattpiek ÷ 1000) |
@@ -49,7 +53,21 @@ Alles is optioneel, behalve `NTFY_TOPIC` (of Telegram). Getallen mogen met punt 
 
 Per apparaat aanpassen kan ook, met de naam in hoofdletters ervoor: bijvoorbeeld `EV_KWH=20`, `EV_HOURS=3`, `EV_FROM=18`, `EV_UNTIL=8` of `DISHWASHER_KWH=1.0`.
 
-Gevorderd: `ENERGY_TAX` (energiebelasting excl. btw, standaard `0.0916`), `NET_METERING` (`auto` stopt met salderen op 1 jan 2027), `EXPORT_SHARE` (deel van de marktprijs dat je terugkrijgt voor teruglevering na 2027, standaard `1`), `NTFY_SERVER`, en Telegram via de secrets `TELEGRAM_BOT_TOKEN` en `TELEGRAM_CHAT_ID`.
+Gevorderd: `ENERGY_TAX` (energiebelasting excl. btw, standaard `0.0916`), `NET_METERING` (`auto` stopt met salderen op 1 jan 2027), `FEEDIN_ADJ` (dynamisch: bedrag bovenop de marktprijs per teruggeleverde kWh vanaf 2027; negatief = terugleverkosten), `EXPORT_PRICE` (vast contract: netto vergoeding per teruggeleverde kWh vanaf 2027), `NTFY_SERVER`, en Telegram via de secrets `TELEGRAM_BOT_TOKEN` en `TELEGRAM_CHAT_ID`.
+
+## Vrienden zonder GitHub
+
+Eén ZonTijd kan berichten sturen voor jou én voor vrienden. Zet vrienden niet in deze template-repo (wie de template kopieert, krijgt die bestanden mee), maar in je eigen kopie.
+
+1. Maak één keer je eigen kopie: **Use this template → Create a new repository**, bijvoorbeeld `zontijd-vrienden`, **Private**.
+2. Stuur je vriend de link naar het instellingenformulier. Je vriend kiest "Makkelijk", vult het in en stuurt je de code.
+3. In je kopie: **Add file → Create new file**. Naam: `friends/jan.json`. Plak alleen de regel die met `{` begint. Klik **Commit changes**.
+
+Vanaf de volgende middag krijgt Jan elk dag zijn eigen bericht. Verwijder het bestand om te stoppen. Je vriend deelt hiermee zijn ongeveer-locatie en contract met jou; er gaat niets naar anderen.
+
+## Leveranciers
+
+De opslag en terugleververgoeding per leverancier zijn schattingen van november 2026 (excl. btw) en veranderen regelmatig. Zie `SUPPLIERS` in `zontijd.py`, of zet `SUPPLIER_MARKUP`, `FEEDIN_ADJ` of `EXPORT_PRICE` om ze te overschrijven. De energiebelasting gaat vanzelf naar het 2027-tarief.
 
 ## Hoe het werkt
 
@@ -66,7 +84,9 @@ Je gegevens blijven in je eigen GitHub-kopie. Er gaat niets naar de maker van Zo
 
 ZonTijd sends one message every afternoon with the cheapest times tomorrow to run your washer, dryer, dishwasher or charge the car, based on Dutch day-ahead prices, your own solar panels and the weather. It runs free on GitHub Actions in your own private copy.
 
-**Setup:** click **Use this template** and make a private copy, install the [ntfy](https://ntfy.sh) app and subscribe to a hard-to-guess topic, add it as the secret `NTFY_TOPIC` under **Settings → Secrets and variables → Actions**, add the variables you need from the table above (set `LANGUAGE=en` for English), then press **Actions → ZonTijd daily → Run workflow** to get a test message.
+**Easiest for friends:** they fill in the setup form (choose "Makkelijk"), send you the code, and install ntfy. You add the code as `friends/<name>.json` in your own private copy (not in the template). One daily run sends everyone their own message.
+
+**Own copy:** click **Use this template** and make a private copy, install the [ntfy](https://ntfy.sh) app and subscribe to a hard-to-guess topic, add it as the secret `NTFY_TOPIC` under **Settings → Secrets and variables → Actions**, add the variables you need from the table above (set `LANGUAGE=en` for English), then press **Actions → ZonTijd daily → Run workflow** to get a test message.
 
 ## Licence
 

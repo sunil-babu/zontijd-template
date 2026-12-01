@@ -50,8 +50,18 @@ a{color:inherit;text-decoration-color:var(--accent);text-underline-offset:3px}
 <div class="wrap">
   <header style="display:flex;flex-direction:column;gap:8px">
     <h1>ZonTijd instellen</h1>
-    <p class="lead">Vul dit formulier in. Onderaan staan de instellingen die je in je eigen GitHub-kopie van ZonTijd plakt. Er wordt niets verstuurd: alles blijft in je browser.</p>
+    <p class="lead">Elke middag een bericht met de goedkoopste tijden voor morgen. Vul dit formulier in; er wordt niets verstuurd, alles blijft in je browser tot je zelf op Kopieer drukt.</p>
   </header>
+
+  <section class="card">
+    <span class="step">Hoe wil je het?</span>
+    <div class="checks" id="modes">
+      <label><input type="radio" name="mode" id="m-easy" value="easy" checked> Makkelijk: iemand regelt het voor me</label>
+      <label><input type="radio" name="mode" id="m-github" value="github"> Zelf, met mijn eigen GitHub-kopie</label>
+    </div>
+    <p class="hint" data-mode="easy">Je hebt geen GitHub nodig. Je stuurt straks een code naar degene die ZonTijd voor je regelt, en installeert de gratis ntfy-app.</p>
+    <p class="hint" data-mode="github">Voor wie het zelf wil beheren. Kost ongeveer 15 minuten.</p>
+  </section>
 
   <section class="card">
     <span class="step">Stap 1</span>
@@ -59,6 +69,19 @@ a{color:inherit;text-decoration-color:var(--accent);text-underline-offset:3px}
     <div class="row">
       <label>Taal van het bericht
         <select id="language"><option value="nl">Nederlands</option><option value="en">English</option></select>
+      </label>
+      <label>Leverancier
+        <select id="supplier">
+          <option value="">Anders / weet ik niet</option>
+          <option value="anwb">ANWB Energie</option><option value="budget">Budget Energie</option>
+          <option value="coolblue">Coolblue Energie</option><option value="easyenergy">easyEnergy</option>
+          <option value="eneco">Eneco</option><option value="energiedirect">Energiedirect</option>
+          <option value="essent">Essent</option><option value="frank">Frank Energie</option>
+          <option value="greenchoice">Greenchoice</option><option value="nextenergy">NextEnergy</option>
+          <option value="pure">Pure Energie</option><option value="tibber">Tibber</option>
+          <option value="vandebron">Vandebron</option><option value="vattenfall">Vattenfall</option>
+          <option value="zonneplan">Zonneplan</option>
+        </select>
       </label>
       <label>Soort contract
         <select id="contract">
@@ -70,8 +93,8 @@ a{color:inherit;text-decoration-color:var(--accent);text-underline-offset:3px}
     </div>
     <div class="row" data-show="dynamic">
       <label>Inkoopvergoeding per kWh, excl. btw
-        <input id="markup" inputmode="decimal" value="0.02">
-        <small>Staat in je contract, vaak €0,01 tot €0,03.</small>
+        <input id="markup" inputmode="decimal" placeholder="leeg = standaard van je leverancier">
+        <small>Alleen invullen als je het precies weet. Staat in je contract, vaak €0,015 tot €0,03.</small>
       </label>
     </div>
     <div class="row" data-show="dayNight">
@@ -133,6 +156,19 @@ a{color:inherit;text-decoration-color:var(--accent);text-underline-offset:3px}
 
   <section class="card">
     <span class="step">Stap 4</span>
+    <div data-mode="easy" style="display:flex;flex-direction:column;gap:12px">
+      <h2>Stuur je code</h2>
+      <label>Je voornaam <input id="who" placeholder="Jan"><small>Zodat degene die het regelt weet van wie de code is.</small></label>
+      <div class="scroll"><pre id="code" style="margin:0;background:var(--code);border-radius:6px;padding:10px;font:13px/1.5 var(--mono);white-space:pre-wrap;word-break:break-all"></pre></div>
+      <div><button class="primary" type="button" id="copyCode">Kopieer code</button></div>
+      <ol style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px">
+        <li>Stuur de code (bijvoorbeeld via WhatsApp) naar degene die ZonTijd voor je regelt.</li>
+        <li>Installeer de gratis app <b>ntfy</b> (Play Store of App Store).</li>
+        <li>Tik in ntfy op <b>+</b> en vul dit onderwerp in: <b id="topicShow" style="font-family:var(--mono)"></b> <button type="button" id="copyTopic">Kopieer</button></li>
+      </ol>
+      <div class="note">Vanaf de volgende middag (rond 14:30) krijg je elke dag je bericht. Bewaar dit onderwerp voor jezelf: wie het kent, kan je berichten lezen.</div>
+    </div>
+    <div data-mode="github" style="display:flex;flex-direction:column;gap:12px">
     <h2>Plak deze instellingen in GitHub</h2>
     <label>Je GitHub-kopie (optioneel, voor directe links)
       <input id="repo" placeholder="jouwnaam/zontijd">
@@ -143,6 +179,7 @@ a{color:inherit;text-decoration-color:var(--accent);text-underline-offset:3px}
       <table class="out"><tbody id="out"></tbody></table>
     </div>
     <div class="note">Na het invullen: ga naar <b>Actions → ZonTijd daily → Run workflow</b>. Binnen een minuut krijg je een testbericht in de ntfy-app. Abonneer je daar op hetzelfde onderwerp als bij NTFY_TOPIC.</div>
+    </div>
   </section>
 </div>
 
@@ -154,8 +191,9 @@ function rows(){
   const c = $("contract").value;
   r.push(["NTFY_TOPIC", "zontijd-" + topicSuffix, "secret"]);
   r.push(["LANGUAGE", $("language").value]);
+  if ($("supplier").value) r.push(["SUPPLIER", $("supplier").value]);
   r.push(["CONTRACT", c]);
-  if (c === "dynamic") r.push(["SUPPLIER_MARKUP", num($("markup").value)]);
+  if (c === "dynamic" && num($("markup").value)) r.push(["SUPPLIER_MARKUP", num($("markup").value)]);
   if (c === "dayNight") r.push(["TOU_RATES", `${+$("lowFrom").value}-${+$("lowTo").value}=${num($("low").value)},*=${num($("high").value)}`]);
   if (c === "fixed") r.push(["FIXED_PRICE", num($("fixed").value)]);
   if (c !== "dynamic" && $("switch").value) r.push(["DYNAMIC_FROM", $("switch").value]);
@@ -176,6 +214,7 @@ function copy(text, btn){
   if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, () => select(btn));
   else select(btn);
 }
+function mode(){ return $("m-github").checked ? "github" : "easy"; }
 function select(btn){ const cell = btn.closest("tr").children[1]; const rg = document.createRange(); rg.selectNodeContents(cell); const s = getSelection(); s.removeAllRanges(); s.addRange(rg); }
 function render(){
   const c = $("contract").value;
@@ -183,8 +222,14 @@ function render(){
     const k = el.dataset.show;
     el.style.display = (k === c || (k === "notdynamic" && c !== "dynamic") || (k === "ev" && $("a-ev").checked)) ? "grid" : "none";
   });
+  const m = mode();
+  document.querySelectorAll("[data-mode]").forEach(el => { el.style.display = el.dataset.mode === m ? (el.tagName === "DIV" ? "flex" : "block") : "none"; });
+  const all = rows();
+  const cfg = {}; for (const [k, v] of all) cfg[k] = v;
+  $("code").textContent = "ZonTijd " + ($("who").value.trim() || "vriend") + "\n" + JSON.stringify(cfg);
+  $("topicShow").textContent = cfg.NTFY_TOPIC;
   const tb = $("out"); tb.textContent = "";
-  for (const [name, value, kind] of rows()) {
+  for (const [name, value, kind] of all) {
     const tr = document.createElement("tr");
     const a = document.createElement("td"); a.textContent = name;
     if (kind) { const k = document.createElement("div"); k.className = "kind"; k.textContent = "secret"; a.appendChild(k); }
@@ -203,5 +248,13 @@ function render(){
   }
 }
 document.querySelectorAll("input,select").forEach(el => el.addEventListener("input", render));
+document.querySelectorAll("input[type=radio],input[type=checkbox],select").forEach(el => el.addEventListener("change", render));
+function copyText(text, btn, label){
+  const done = () => { btn.textContent = "Gekopieerd"; setTimeout(() => btn.textContent = label, 1200); };
+  const sel = () => { const rg = document.createRange(); rg.selectNodeContents($("code")); const s = getSelection(); s.removeAllRanges(); s.addRange(rg); };
+  if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, sel); else sel();
+}
+$("copyCode").addEventListener("click", e => copyText($("code").textContent, e.currentTarget, "Kopieer code"));
+$("copyTopic").addEventListener("click", e => copyText($("topicShow").textContent, e.currentTarget, "Kopieer"));
 render();
 </script>
