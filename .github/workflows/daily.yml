@@ -8,7 +8,7 @@ on:
   workflow_dispatch:      # the "Run workflow" button, to send a test message
     inputs:
       extra:
-        description: "Also send: battery = 2027/battery check, contract = dynamic or fixed, savings = last month's savings"
+        description: "Also send / Ook sturen: battery = batterij-check, contract = dynamisch of vast, savings = besparing vorige maand"
         type: choice
         options: [none, battery, contract, savings]
         default: none

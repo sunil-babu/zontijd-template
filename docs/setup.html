@@ -42,6 +42,8 @@ button.primary{background:var(--accent);color:var(--accent-ink);border-color:var
 .note{background:var(--sun);border-radius:8px;padding:12px 14px;font-size:14px}
 a{color:inherit;text-decoration-color:var(--accent);text-underline-offset:3px}
 [data-show]{display:none}
+.langs{display:flex;gap:6px;justify-content:flex-end}
+.langs button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .usp{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px 16px;font-size:14px}
 .links{display:flex;flex-wrap:wrap;gap:8px}
 .links a{border:1px solid var(--line);border-radius:6px;padding:6px 10px;text-decoration:none;font-size:14px}
@@ -50,39 +52,41 @@ a{color:inherit;text-decoration-color:var(--accent);text-underline-offset:3px}
 
 <div class="wrap">
   <header style="display:flex;flex-direction:column;gap:8px">
-    <h1>ZonTijd instellen</h1>
-    <p class="lead">Voor huizen met zonnepanelen en een elektrische auto: elke middag de goedkoopste momenten voor morgen, en antwoord op de grote vragen van 2027.</p>
+    <div class="langs" role="group" aria-label="Taal / Language"><button type="button" id="l-nl" aria-pressed="true">Nederlands</button><button type="button" id="l-en" aria-pressed="false">English</button></div>
+    <h1 data-en="Set up ZonTijd">ZonTijd instellen</h1>
+    <p class="lead" data-en="For homes with solar panels and an electric car: tomorrow&#x27;s cheapest times every afternoon, and answers to the big questions of 2027.">Voor huizen met zonnepanelen en een elektrische auto: elke middag de goedkoopste momenten voor morgen, en antwoord op de grote vragen van 2027.</p>
     <ul class="usp">
-      <li>🔋 Heb ik een thuisbatterij nodig?</li>
-      <li>📑 Dynamisch of vast contract?</li>
-      <li>📜 Bij met de regels: salderen stopt 1 jan 2027</li>
-      <li>☀️ Slim je eigen zonnestroom gebruiken</li>
-      <li>🚗 Auto laden op de goedkoopste uren</li>
-      <li>🔒 Gratis en privé, elke leverancier</li>
+      <li data-en="🔋 Do I need a home battery?">🔋 Heb ik een thuisbatterij nodig?</li>
+      <li data-en="📑 Dynamic or fixed contract?">📑 Dynamisch of vast contract?</li>
+      <li data-en="📜 Keeps up with the rules: net metering ends 1 Jan 2027">📜 Bij met de regels: salderen stopt 1 jan 2027</li>
+      <li data-en="☀️ Use your own solar power smartly">☀️ Slim je eigen zonnestroom gebruiken</li>
+      <li data-en="🚗 Charge your car in the cheapest hours">🚗 Auto laden op de goedkoopste uren</li>
+      <li data-en="🔒 Free and private, every supplier">🔒 Gratis en privé, elke leverancier</li>
     </ul>
-    <p class="hint">Er wordt niets verstuurd: alles blijft in je browser tot je zelf op Kopieer drukt.</p>
+    <p class="hint" data-en="Nothing is sent: everything stays in your browser until you press Copy yourself.">Er wordt niets verstuurd: alles blijft in je browser tot je zelf op Kopieer drukt.</p>
   </header>
 
   <section class="card">
-    <span class="step">Hoe wil je het?</span>
+    <span class="step" data-en="How do you want it?">Hoe wil je het?</span>
     <div class="checks" id="modes">
-      <label><input type="radio" name="mode" id="m-easy" value="easy" checked> Makkelijk: iemand regelt het voor me</label>
-      <label><input type="radio" name="mode" id="m-github" value="github"> Zelf, met mijn eigen GitHub-kopie</label>
+      <label><input type="radio" name="mode" id="m-easy" value="easy" checked> <span data-en="Easy: someone sets it up for me">Makkelijk: iemand regelt het voor me</span></label>
+      <label><input type="radio" name="mode" id="m-github" value="github"> <span data-en="Myself, with my own GitHub copy">Zelf, met mijn eigen GitHub-kopie</span></label>
     </div>
-    <p class="hint" data-mode="easy">Je hebt geen GitHub nodig. Je stuurt straks een code naar degene die ZonTijd voor je regelt, en installeert de gratis ntfy-app.</p>
-    <p class="hint" data-mode="github">Voor wie het zelf wil beheren. Kost ongeveer 15 minuten.</p>
+    <p class="hint" data-mode="easy" data-en="No GitHub needed. You will send a code to whoever runs ZonTijd for you, and install the free ntfy app.">Je hebt geen GitHub nodig. Je stuurt straks een code naar degene die ZonTijd voor je regelt, en installeert de gratis ntfy-app.</p>
+    <p class="hint" data-mode="github" data-en="For people who want to manage it themselves. Takes about 15 minutes.">Voor wie het zelf wil beheren. Kost ongeveer 15 minuten.</p>
   </section>
 
   <section class="card">
-    <span class="step">Stap 1</span>
-    <h2>Taal en contract</h2>
+    <span class="step" data-en="Step 1">Stap 1</span>
+    <h2 data-en="Language and contract">Taal en contract</h2>
     <div class="row">
-      <label>Taal van het bericht
+      <label><span data-en="Message language">Taal van het bericht</span>
         <select id="language"><option value="nl">Nederlands</option><option value="en">English</option></select>
       </label>
-      <label>Leverancier
-        <select id="supplier">
-          <option value="">Anders / weet ik niet</option>
+      <label><span data-en="Supplier
+">Leverancier
+</span>        <select id="supplier">
+          <option value="" data-en="Other / not sure">Anders / weet ik niet</option>
           <option value="anwb">ANWB Energie</option><option value="budget">Budget Energie</option>
           <option value="coolblue">Coolblue Energie</option><option value="easyenergy">easyEnergy</option>
           <option value="eneco">Eneco</option><option value="energiedirect">Energiedirect</option>
@@ -93,72 +97,74 @@ a{color:inherit;text-decoration-color:var(--accent);text-underline-offset:3px}
           <option value="zonneplan">Zonneplan</option>
         </select>
       </label>
-      <label>Soort contract
+      <label><span data-en="Contract type">Soort contract</span>
         <select id="contract">
-          <option value="dynamic">Dynamisch (prijs per uur)</option>
-          <option value="dayNight">Dal en piek (vaste tijdvakken)</option>
-          <option value="fixed">Eén vaste prijs</option>
+          <option value="dynamic" data-en="Dynamic (hourly price)">Dynamisch (prijs per uur)</option>
+          <option value="dayNight" data-en="Day/night (time bands)">Dal en piek (vaste tijdvakken)</option>
+          <option value="fixed" data-en="One fixed price">Eén vaste prijs</option>
         </select>
       </label>
     </div>
     <div class="row" data-show="dynamic">
-      <label>Inkoopvergoeding per kWh, excl. btw
-        <input id="markup" inputmode="decimal" placeholder="leeg = standaard van je leverancier">
-        <small>Alleen invullen als je het precies weet. Staat in je contract, vaak €0,015 tot €0,03.</small>
+      <label><span data-en="Purchase markup per kWh, excl. VAT">Inkoopvergoeding per kWh, excl. btw</span>
+        <input id="markup" inputmode="decimal" placeholder="leeg = standaard van je leverancier" data-en-ph="empty = your supplier's default">
+        <small data-en="Only fill in if you know it exactly. It&#x27;s in your contract, often €0.015 to €0.03.">Alleen invullen als je het precies weet. Staat in je contract, vaak €0,015 tot €0,03.</small>
       </label>
     </div>
     <div class="row" data-show="dayNight">
-      <label>Daltarief per kWh, incl. btw <input id="low" inputmode="decimal" value="0.21"></label>
-      <label>Normaal tarief per kWh, incl. btw <input id="high" inputmode="decimal" value="0.27"></label>
-      <label>Dal van (uur) <input id="lowFrom" type="number" min="0" max="23" value="23"></label>
-      <label>Dal tot (uur) <input id="lowTo" type="number" min="0" max="23" value="7"></label>
+      <label><span data-en="Off-peak price per kWh, incl. VAT">Daltarief per kWh, incl. btw</span> <input id="low" inputmode="decimal" value="0.21"></label>
+      <label><span data-en="Normal price per kWh, incl. VAT">Normaal tarief per kWh, incl. btw</span> <input id="high" inputmode="decimal" value="0.27"></label>
+      <label><span data-en="Off-peak from (hour)">Dal van (uur)</span> <input id="lowFrom" type="number" min="0" max="23" value="23"></label>
+      <label><span data-en="Off-peak until (hour)">Dal tot (uur)</span> <input id="lowTo" type="number" min="0" max="23" value="7"></label>
     </div>
     <div class="row" data-show="fixed">
-      <label>Prijs per kWh, incl. btw <input id="fixed" inputmode="decimal" value="0.27"></label>
+      <label><span data-en="Price per kWh, incl. VAT">Prijs per kWh, incl. btw</span> <input id="fixed" inputmode="decimal" value="0.27"></label>
     </div>
     <div class="row" data-show="notdynamic">
-      <label>Overstap naar dynamisch op (optioneel)
+      <label><span data-en="Switching to dynamic on (optional)">Overstap naar dynamisch op (optioneel)</span>
         <input id="switch" type="date">
-        <small>ZonTijd schakelt op die dag zelf om.</small>
+        <small data-en="ZonTijd switches by itself on that day.">ZonTijd schakelt op die dag zelf om.</small>
       </label>
     </div>
   </section>
 
   <section class="card">
-    <span class="step">Stap 2</span>
-    <h2>Apparaten</h2>
+    <span class="step" data-en="Step 2">Stap 2</span>
+    <h2 data-en="Appliances">Apparaten</h2>
     <div class="checks" id="apps">
-      <label><input type="checkbox" value="washer" id="a-washer" checked> 👕 Wasmachine</label>
-      <label><input type="checkbox" value="dryer" id="a-dryer" checked> 🌀 Droger</label>
-      <label><input type="checkbox" value="dishwasher" id="a-dishwasher" checked> 🍽️ Vaatwasser</label>
-      <label><input type="checkbox" value="ev" id="a-ev"> 🚗 Elektrische auto</label>
-      <label><input type="checkbox" value="boiler" id="a-boiler"> 🚿 Elektrische boiler</label>
+      <label><input type="checkbox" value="washer" id="a-washer" checked> <span data-en="👕 Washer">👕 Wasmachine</span></label>
+      <label><input type="checkbox" value="dryer" id="a-dryer" checked> <span data-en="🌀 Dryer">🌀 Droger</span></label>
+      <label><input type="checkbox" value="dishwasher" id="a-dishwasher" checked> <span data-en="🍽️ Dishwasher">🍽️ Vaatwasser</span></label>
+      <label><input type="checkbox" value="ev" id="a-ev"> <span data-en="🚗 Electric car">🚗 Elektrische auto</span></label>
+      <label><input type="checkbox" value="boiler" id="a-boiler"> <span data-en="🚿 Electric water heater">🚿 Elektrische boiler</span></label>
     </div>
     <div class="row" data-show="ev">
-      <label>Auto: kWh per laadbeurt <input id="evKwh" inputmode="decimal" value="30"></label>
-      <label>Auto: uren laden <input id="evHours" type="number" min="1" max="12" value="4"></label>
+      <label><span data-en="Car: kWh per charge">Auto: kWh per laadbeurt</span> <input id="evKwh" inputmode="decimal" value="30"></label>
+      <label><span data-en="Car: hours of charging">Auto: uren laden</span> <input id="evHours" type="number" min="1" max="12" value="4"></label>
     </div>
   </section>
 
   <section class="card">
-    <span class="step">Stap 3</span>
-    <h2>Zonnepanelen <span class="hint">(overslaan als je die niet hebt)</span></h2>
+    <span class="step" data-en="Step 3">Stap 3</span>
+    <h2 data-en="Solar panels &lt;span class=&quot;hint&quot;&gt;(skip if you don&#x27;t have them)&lt;/span&gt;">Zonnepanelen <span class="hint">(overslaan als je die niet hebt)</span></h2>
     <div class="row">
-      <label>Breedtegraad <input id="lat" inputmode="decimal" placeholder="52.26"></label>
-      <label>Lengtegraad <input id="lon" inputmode="decimal" placeholder="4.63"></label>
+      <label><span data-en="Latitude">Breedtegraad</span> <input id="lat" inputmode="decimal" placeholder="52.26"></label>
+      <label><span data-en="Longitude">Lengtegraad</span> <input id="lon" inputmode="decimal" placeholder="4.63"></label>
     </div>
-    <p class="hint">Open Google Maps, houd je vinger op (of klik rechts op) je huis, en neem de twee getallen over. Twee cijfers achter de punt is genoeg.</p>
+    <p class="hint" data-en="Open Google Maps, press and hold (or right-click) your house, and copy the two numbers. Two decimals is enough.">Open Google Maps, houd je vinger op (of klik rechts op) je huis, en neem de twee getallen over. Twee cijfers achter de punt is genoeg.</p>
     <div class="row">
-      <label>Aantal panelen <input id="panels" type="number" min="0" placeholder="11"></label>
-      <label>Wattpiek per paneel <input id="wp" type="number" min="0" placeholder="400"></label>
-      <label>Richting
-        <select id="az">
-          <option value="0">Zuid</option><option value="-45">Zuidoost</option><option value="45">Zuidwest</option>
-          <option value="-90">Oost</option><option value="90">West</option>
+      <label><span data-en="Number of panels">Aantal panelen</span> <input id="panels" type="number" min="0" placeholder="11"></label>
+      <label><span data-en="Watt-peak per panel">Wattpiek per paneel</span> <input id="wp" type="number" min="0" placeholder="400"></label>
+      <label><span data-en="Direction
+">Richting
+</span>        <select id="az">
+          <option value="0" data-en="South">Zuid</option><option value="-45" data-en="South-east">Zuidoost</option><option value="45" data-en="South-west">Zuidwest</option>
+          <option value="-90" data-en="East">Oost</option><option value="90" data-en="West">West</option>
         </select>
       </label>
-      <label>Dak
-        <select id="tilt"><option value="35">Schuin dak</option><option value="12">Plat dak</option></select>
+      <label><span data-en="Roof
+">Dak
+</span>        <select id="tilt"><option value="35" data-en="Sloped roof">Schuin dak</option><option value="12" data-en="Flat roof">Plat dak</option></select>
       </label>
     </div>
     <p class="hint" id="kwpLine"></p>
@@ -166,45 +172,66 @@ a{color:inherit;text-decoration-color:var(--accent);text-underline-offset:3px}
 
   <section class="card">
     <span class="step">Extra</span>
-    <h2>Batterij en contract-check <span class="hint">(optioneel, aanrader)</span></h2>
-    <p class="hint">Salderen stopt op 1 januari 2027. Met twee getallen van je jaarafrekening rekent ZonTijd uit wat dat je kost en of een thuisbatterij zich terugverdient. Je krijgt de batterij-check elk kwartaal en in december, en op 1 december ook de vergelijking dynamisch of vast.</p>
+    <h2 data-en="Battery and contract check &lt;span class=&quot;hint&quot;&gt;(optional, recommended)&lt;/span&gt;">Batterij en contract-check <span class="hint">(optioneel, aanrader)</span></h2>
+    <p class="hint" data-en="Net metering (salderen) ends on 1 January 2027. With two numbers from your yearly energy bill, ZonTijd works out what that costs you and whether a home battery pays for itself. You get the battery check every quarter and in December, and on 1 December also the dynamic-or-fixed comparison.">Salderen stopt op 1 januari 2027. Met twee getallen van je jaarafrekening rekent ZonTijd uit wat dat je kost en of een thuisbatterij zich terugverdient. Je krijgt de batterij-check elk kwartaal en in december, en op 1 december ook de vergelijking dynamisch of vast.</p>
     <div class="row">
-      <label>Stroom van het net per jaar (kWh) <input id="yImp" type="number" min="0" placeholder="2800"><small>"Levering" of "afname" op je jaarafrekening</small></label>
-      <label>Teruggeleverd per jaar (kWh) <input id="yExp" type="number" min="0" placeholder="2400"><small>"Teruglevering" op je jaarafrekening</small></label>
+      <label><span data-en="Electricity from the grid per year (kWh)">Stroom van het net per jaar (kWh)</span> <input id="yImp" type="number" min="0" placeholder="2800"><small data-en="&quot;Levering&quot; or &quot;afname&quot; on your yearly bill">"Levering" of "afname" op je jaarafrekening</small></label>
+      <label><span data-en="Sent back per year (kWh)">Teruggeleverd per jaar (kWh)</span> <input id="yExp" type="number" min="0" placeholder="2400"><small data-en="&quot;Teruglevering&quot; on your yearly bill">"Teruglevering" op je jaarafrekening</small></label>
     </div>
   </section>
 
   <section class="card">
-    <span class="step">Stap 4</span>
+    <span class="step" data-en="Step 4">Stap 4</span>
     <div data-mode="easy" style="display:flex;flex-direction:column;gap:12px">
-      <h2>Stuur je code</h2>
-      <label>Je voornaam <input id="who" placeholder="Jan"><small>Zodat degene die het regelt weet van wie de code is.</small></label>
+      <h2 data-en="Send your code">Stuur je code</h2>
+      <label><span data-en="Your first name">Je voornaam</span> <input id="who" placeholder="Jan" data-en-ph="Anna"><small data-en="So the person setting it up knows whose code it is.">Zodat degene die het regelt weet van wie de code is.</small></label>
       <div class="scroll"><pre id="code" style="margin:0;background:var(--code);border-radius:6px;padding:10px;font:13px/1.5 var(--mono);white-space:pre-wrap;word-break:break-all"></pre></div>
-      <div><button class="primary" type="button" id="copyCode">Kopieer code</button></div>
+      <div><button class="primary" type="button" id="copyCode" data-en="Copy code">Kopieer code</button></div>
       <ol style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px">
-        <li>Stuur de code (bijvoorbeeld via WhatsApp) naar degene die ZonTijd voor je regelt.</li>
-        <li>Installeer de gratis app <b>ntfy</b> (Play Store of App Store).</li>
-        <li>Tik in ntfy op <b>+</b> en vul dit onderwerp in: <b id="topicShow" style="font-family:var(--mono)"></b> <button type="button" id="copyTopic">Kopieer</button></li>
+        <li data-en="Send the code (for example via WhatsApp) to whoever runs ZonTijd for you.">Stuur de code (bijvoorbeeld via WhatsApp) naar degene die ZonTijd voor je regelt.</li>
+        <li data-en="Install the free &lt;b&gt;ntfy&lt;/b&gt; app (Play Store or App Store).">Installeer de gratis app <b>ntfy</b> (Play Store of App Store).</li>
+        <li><span data-en="In ntfy, tap &lt;b&gt;+&lt;/b&gt; and enter this topic:">Tik in ntfy op <b>+</b> en vul dit onderwerp in:</span> <b id="topicShow" style="font-family:var(--mono)"></b> <button type="button" id="copyTopic" data-en="Copy">Kopieer</button></li>
       </ol>
-      <div class="note">Vanaf de volgende middag (rond 14:30) krijg je elke dag je bericht. Bewaar dit onderwerp voor jezelf: wie het kent, kan je berichten lezen.</div>
+      <div class="note" data-en="From the next afternoon (around 14:30) you get your message every day. Keep this topic to yourself: anyone who knows it can read your messages.">Vanaf de volgende middag (rond 14:30) krijg je elke dag je bericht. Bewaar dit onderwerp voor jezelf: wie het kent, kan je berichten lezen.</div>
     </div>
     <div data-mode="github" style="display:flex;flex-direction:column;gap:12px">
-    <h2>Plak deze instellingen in GitHub</h2>
-    <label>Je GitHub-kopie (optioneel, voor directe links)
-      <input id="repo" placeholder="jouwnaam/zontijd">
+    <h2 data-en="Paste these settings into GitHub">Plak deze instellingen in GitHub</h2>
+    <label><span data-en="Your GitHub copy (optional, for direct links)">Je GitHub-kopie (optioneel, voor directe links)</span>
+      <input id="repo" placeholder="jouwnaam/zontijd" data-en-ph="yourname/zontijd">
     </label>
     <div class="links" id="links"></div>
-    <p class="hint">Per regel: <b>New repository variable</b> (of <b>secret</b>), naam en waarde plakken, opslaan.</p>
+    <p class="hint" data-en="Per line: &lt;b&gt;New repository variable&lt;/b&gt; (or &lt;b&gt;secret&lt;/b&gt;), paste name and value, save.">Per regel: <b>New repository variable</b> (of <b>secret</b>), naam en waarde plakken, opslaan.</p>
     <div class="scroll">
       <table class="out"><tbody id="out"></tbody></table>
     </div>
-    <div class="note">Na het invullen: ga naar <b>Actions → ZonTijd daily → Run workflow</b>. Binnen een minuut krijg je een testbericht in de ntfy-app. Abonneer je daar op hetzelfde onderwerp als bij NTFY_TOPIC.</div>
+    <div class="note" data-en="When done: go to &lt;b&gt;Actions → ZonTijd daily → Run workflow&lt;/b&gt;. A test message arrives in the ntfy app within a minute. Subscribe there to the same topic as NTFY_TOPIC.">Na het invullen: ga naar <b>Actions → ZonTijd daily → Run workflow</b>. Binnen een minuut krijg je een testbericht in de ntfy-app. Abonneer je daar op hetzelfde onderwerp als bij NTFY_TOPIC.</div>
     </div>
   </section>
 </div>
 
 <script>
 const $ = id => document.getElementById(id);
+let LANG = (navigator.language || "nl").toLowerCase().startsWith("nl") ? "nl" : "en";
+try { LANG = localStorage.getItem("zt-lang") || LANG; } catch (e) {}
+const T = (nl, en) => LANG === "en" ? en : nl;
+function applyLang(lang, setMessageLang){
+  LANG = lang;
+  try { localStorage.setItem("zt-lang", lang); } catch (e) {}
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-en]").forEach(el => {
+    if (el.dataset.nl === undefined) el.dataset.nl = el.innerHTML;
+    el.innerHTML = lang === "en" ? el.dataset.en : el.dataset.nl;
+  });
+  document.querySelectorAll("[data-en-ph]").forEach(el => {
+    if (el.dataset.nlPh === undefined) el.dataset.nlPh = el.placeholder;
+    el.placeholder = lang === "en" ? el.dataset.enPh : el.dataset.nlPh;
+  });
+  $("l-nl").setAttribute("aria-pressed", String(lang === "nl"));
+  $("l-en").setAttribute("aria-pressed", String(lang === "en"));
+  document.title = T("ZonTijd instellen", "Set up ZonTijd");
+  if (setMessageLang) $("language").value = lang;
+  render();
+}
 const num = v => String(v).trim().replace(",", ".");
 function rows(){
   const r = [];
@@ -224,14 +251,14 @@ function rows(){
   const lat = parseFloat(num($("lat").value)), lon = parseFloat(num($("lon").value));
   if (!isNaN(lat) && !isNaN(lon)) { r.push(["LAT", lat.toFixed(2)]); r.push(["LON", lon.toFixed(2)]); }
   const kwp = (+$("panels").value || 0) * (+$("wp").value || 0) / 1000;
-  $("kwpLine").textContent = kwp ? `Je panelen samen: ${kwp.toFixed(1).replace(".", ",")} kWp.` : "";
+  $("kwpLine").textContent = kwp ? T(`Je panelen samen: ${kwp.toFixed(1).replace(".", ",")} kWp.`, `Your panels together: ${kwp.toFixed(1)} kWp.`) : "";
   if (kwp && !isNaN(lat)) { r.push(["KWP", kwp.toFixed(1)]); r.push(["AZIMUTH", $("az").value]); r.push(["TILT", $("tilt").value]); }
   return r;
 }
 let topicSuffix = Math.random().toString(36).slice(2, 10);
 try { const s = localStorage.getItem("zt-topic"); if (s) topicSuffix = s; else localStorage.setItem("zt-topic", topicSuffix); } catch (e) {}
 function copy(text, btn){
-  const done = () => { btn.textContent = "Gekopieerd"; setTimeout(() => btn.textContent = "Kopieer", 1200); };
+  const done = () => { btn.textContent = T("Gekopieerd", "Copied"); setTimeout(() => btn.textContent = T("Kopieer", "Copy"), 1200); };
   if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, () => select(btn));
   else select(btn);
 }
@@ -247,7 +274,7 @@ function render(){
   document.querySelectorAll("[data-mode]").forEach(el => { el.style.display = el.dataset.mode === m ? (el.tagName === "DIV" ? "flex" : "block") : "none"; });
   const all = rows();
   const cfg = {}; for (const [k, v] of all) cfg[k] = v;
-  $("code").textContent = "ZonTijd " + ($("who").value.trim() || "vriend") + "\n" + JSON.stringify(cfg);
+  $("code").textContent = "ZonTijd " + ($("who").value.trim() || T("vriend", "friend")) + "\n" + JSON.stringify(cfg);
   $("topicShow").textContent = cfg.NTFY_TOPIC;
   const tb = $("out"); tb.textContent = "";
   for (const [name, value, kind] of all) {
@@ -256,14 +283,14 @@ function render(){
     if (kind) { const k = document.createElement("div"); k.className = "kind"; k.textContent = "secret"; a.appendChild(k); }
     const b = document.createElement("td"); b.textContent = value;
     const d = document.createElement("td"); d.style.textAlign = "right";
-    const btn = document.createElement("button"); btn.type = "button"; btn.textContent = "Kopieer";
+    const btn = document.createElement("button"); btn.type = "button"; btn.textContent = T("Kopieer", "Copy");
     btn.addEventListener("click", () => copy(value, btn)); d.appendChild(btn);
     tr.append(a, b, d); tb.appendChild(tr);
   }
   const repo = $("repo").value.trim().replace(/^https?:\/\/github\.com\//, "").replace(/\/$/, "");
   const L = $("links"); L.textContent = "";
   if (/^[\w.-]+\/[\w.-]+$/.test(repo)) {
-    for (const [txt, path] of [["Variabelen", "settings/variables/actions"], ["Secrets", "settings/secrets/actions"], ["Actions (test)", "actions/workflows/daily.yml"]]) {
+    for (const [txt, path] of [[T("Variabelen", "Variables"), "settings/variables/actions"], ["Secrets", "settings/secrets/actions"], ["Actions (test)", "actions/workflows/daily.yml"]]) {
       const x = document.createElement("a"); x.href = `https://github.com/${repo}/${path}`; x.target = "_blank"; x.rel = "noopener"; x.textContent = txt + " ↗"; L.appendChild(x);
     }
   }
@@ -271,11 +298,13 @@ function render(){
 document.querySelectorAll("input,select").forEach(el => el.addEventListener("input", render));
 document.querySelectorAll("input[type=radio],input[type=checkbox],select").forEach(el => el.addEventListener("change", render));
 function copyText(text, btn, label){
-  const done = () => { btn.textContent = "Gekopieerd"; setTimeout(() => btn.textContent = label, 1200); };
+  const done = () => { btn.textContent = T("Gekopieerd", "Copied"); setTimeout(() => btn.textContent = T(label[0], label[1]), 1200); };
   const sel = () => { const rg = document.createRange(); rg.selectNodeContents($("code")); const s = getSelection(); s.removeAllRanges(); s.addRange(rg); };
   if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, sel); else sel();
 }
-$("copyCode").addEventListener("click", e => copyText($("code").textContent, e.currentTarget, "Kopieer code"));
-$("copyTopic").addEventListener("click", e => copyText($("topicShow").textContent, e.currentTarget, "Kopieer"));
-render();
+$("copyCode").addEventListener("click", e => copyText($("code").textContent, e.currentTarget, ["Kopieer code", "Copy code"]));
+$("copyTopic").addEventListener("click", e => copyText($("topicShow").textContent, e.currentTarget, ["Kopieer", "Copy"]));
+$("l-nl").addEventListener("click", () => applyLang("nl", true));
+$("l-en").addEventListener("click", () => applyLang("en", true));
+applyLang(LANG, true);
 </script>

@@ -1,5 +1,7 @@
 # ZonTijd ⚡☀️
 
+🇳🇱 Nederlands · 🇬🇧 [English](README.en.md)
+
 **Slim omgaan met stroom, voor huizen met zonnepanelen en een elektrische auto.** Elke middag één bericht met de goedkoopste momenten voor morgen, en de antwoorden op de grote vragen van 2027.
 
 - 🔋 **Heb ik een thuisbatterij nodig?** Uitgerekend met de cijfers van je eigen jaarafrekening, inclusief terugverdientijd.
@@ -15,8 +17,6 @@ Het draait gratis op GitHub Actions, zonder server. Er zijn twee manieren:
 
 - **Makkelijk (zonder GitHub):** vul het instellingenformulier in, stuur de code naar degene die ZonTijd voor je regelt en installeer ntfy. Zie [Vrienden zonder GitHub](#vrienden-zonder-github).
 - **Zelf:** maak een eigen kopie van deze repo. Zie [Installeren](#installeren-ongeveer-15-minuten).
-
-*English version below.*
 
 ```
 ⚡ ZonTijd voor dinsdag 1 dec
@@ -46,7 +46,7 @@ Alles is optioneel, behalve `NTFY_TOPIC` (of Telegram). Getallen mogen met punt 
 
 | Naam | Voorbeeld | Wat het doet |
 | --- | --- | --- |
-| `LANGUAGE` | `nl` | Taal van het bericht: `nl` of `en` |
+| `LANGUAGE` | `nl` | Taal van alle berichten: `nl` (Nederlands) of `en` (English) |
 | `CONTRACT` | `dynamic` | Je contract: `dynamic` (uurprijzen), `dayNight` (dal/piek) of `fixed` (één vaste prijs) |
 | `TOU_RATES` | `23-7=0.21,*=0.27` | Alleen bij `dayNight`: prijs per kWh **incl. btw** per tijdvak; `*` is de rest van de dag |
 | `FIXED_PRICE` | `0.27` | Alleen bij `fixed`: je prijs per kWh incl. btw |
@@ -90,25 +90,13 @@ De opslag en terugleververgoeding per leverancier zijn schattingen van november 
 
 ## Hoe het werkt
 
-- **Prijzen:** de day-ahead prijzen van morgen (EnergyZero, met Frank Energie als reserve). Alle dynamische leveranciers gebruiken dezelfde beursprijs; alleen de opslag verschilt.
+- **Prijzen:** de day-ahead prijzen van morgen (EnergyZero, met Frank Energie en Energy-Charts als reserve). Alle dynamische leveranciers gebruiken dezelfde beursprijs; alleen de opslag verschilt.
 - **Zon:** verwachting van [Forecast.Solar](https://forecast.solar) voor jouw dak. Zonnestroom die je zelf gebruikt telt als (bijna) gratis zodra salderen stopt.
 - **Weer:** [Open-Meteo](https://open-meteo.com).
 - ZonTijd rekent voor elk apparaat elk mogelijk starttijdstip door en kiest het goedkoopste. De droger komt altijd na de wasmachine.
 
 Je gegevens blijven in je eigen GitHub-kopie. Er gaat niets naar de maker van ZonTijd.
 
----
+## Licentie
 
-## English
-
-**For homes with solar panels and an EV:** do I need a home battery, dynamic or fixed contract, and how do I keep up with changing Dutch rules (net metering ends 1 Jan 2027)? ZonTijd answers those from your own yearly bill, works with every supplier and contract, needs no smart devices, and is free and private.
-
-ZonTijd sends one message every afternoon with the cheapest times tomorrow to run your washer, dryer, dishwasher or charge the car, based on Dutch day-ahead prices, your own solar panels and the weather. It runs free on GitHub Actions in your own private copy.
-
-**Easiest for friends:** they fill in the setup form (choose "Makkelijk"), send you the code, and install ntfy. You add the code as `friends/<name>.json` in your own private copy (not in the template). One daily run sends everyone their own message.
-
-**Own copy:** click **Use this template** and make a private copy, install the [ntfy](https://ntfy.sh) app and subscribe to a hard-to-guess topic, add it as the secret `NTFY_TOPIC` under **Settings → Secrets and variables → Actions**, add the variables you need from the table above (set `LANGUAGE=en` for English), then press **Actions → ZonTijd daily → Run workflow** to get a test message.
-
-## Licence
-
-MIT. Free to use and share. Prices and forecasts come from free public services; please stay within their fair-use limits (one run a day is fine).
+MIT. Vrij te gebruiken en te delen. Prijzen en verwachtingen komen van gratis openbare diensten; blijf binnen hun fair-use-grenzen (één run per dag is prima).
