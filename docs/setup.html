@@ -155,6 +155,16 @@ a{color:inherit;text-decoration-color:var(--accent);text-underline-offset:3px}
   </section>
 
   <section class="card">
+    <span class="step">Extra</span>
+    <h2>2027- en batterij-check <span class="hint">(optioneel)</span></h2>
+    <p class="hint">Salderen stopt op 1 januari 2027. Met twee getallen van je jaarafrekening rekent ZonTijd uit wat dat je kost en of een thuisbatterij zich terugverdient. Je krijgt de check elk kwartaal en in december.</p>
+    <div class="row">
+      <label>Stroom van het net per jaar (kWh) <input id="yImp" type="number" min="0" placeholder="2800"><small>"Levering" of "afname" op je jaarafrekening</small></label>
+      <label>Teruggeleverd per jaar (kWh) <input id="yExp" type="number" min="0" placeholder="2400"><small>"Teruglevering" op je jaarafrekening</small></label>
+    </div>
+  </section>
+
+  <section class="card">
     <span class="step">Stap 4</span>
     <div data-mode="easy" style="display:flex;flex-direction:column;gap:12px">
       <h2>Stuur je code</h2>
@@ -200,6 +210,7 @@ function rows(){
   const apps = [...document.querySelectorAll("#apps input:checked")].map(i => i.value);
   r.push(["APPLIANCES", apps.join(",") || "washer"]);
   if (apps.includes("ev")) { r.push(["EV_KWH", num($("evKwh").value)]); r.push(["EV_HOURS", String(+$("evHours").value || 4)]); }
+  if (+$("yImp").value > 0 && +$("yExp").value > 0) { r.push(["YEAR_IMPORT_KWH", String(+$("yImp").value)]); r.push(["YEAR_EXPORT_KWH", String(+$("yExp").value)]); }
   const lat = parseFloat(num($("lat").value)), lon = parseFloat(num($("lon").value));
   if (!isNaN(lat) && !isNaN(lon)) { r.push(["LAT", lat.toFixed(2)]); r.push(["LON", lon.toFixed(2)]); }
   const kwp = (+$("panels").value || 0) * (+$("wp").value || 0) / 1000;

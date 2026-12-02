@@ -401,6 +401,7 @@ class Slot:
     cost: float
     solar_share: float
     worst_cost: float
+    avg_cost: float = 0.0
 
 
 def all_slots(app: Appliance, prices: dict[datetime, float], solar: dict[datetime, float],
@@ -418,8 +419,10 @@ def all_slots(app: Appliance, prices: dict[datetime, float], solar: dict[datetim
         sol = sum(min(app.kw, solar.get(h, 0.0)) for h in window)
         options.append(Slot(start, app.hours, cost, sol / app.kwh if app.kwh else 0, 0))
     worst = max((o.cost for o in options), default=0)
+    avg = sum(o.cost for o in options) / len(options) if options else 0
     for o in options:
         o.worst_cost = worst
+        o.avg_cost = avg
     return options
 
 
@@ -494,6 +497,69 @@ def fmt_range(start: datetime, hours: int) -> str:
     return f"{start:%H:%M}–{end:%H:%M}"
 
 
+def choose_slots(apps: list[Appliance], prices, solar, tariff) -> dict[str, Slot]:
+    chosen: dict[str, Slot] = {}
+    by_key = {a.key: a for a in apps}
+    if "washer" in by_key and "dryer" in by_key:
+        pair = best_pair(by_key["washer"], by_key["dryer"], prices, solar, tariff)
+        if pair:
+            chosen["washer"], chosen["dryer"] = pair
+    for app in apps:
+        slot = chosen.get(app.key) or best_slot(app, prices, solar, tariff)
+        if slot:
+            chosen[app.key] = slot
+    return chosen
+
+
+def possible_saving(apps, prices, solar, tariff) -> float:
+    """What following today's tips saves compared with running everything at a random time."""
+    return sum(max(0.0, s.avg_cost - s.cost) for s in choose_slots(apps, prices, solar, tariff).values())
+
+
+# ---------------------------------------------------------------- savings log (kept between runs by the workflow cache)
+
+DATA_DIR = "data"
+
+
+def log_path(label: str) -> str:
+    safe = "".join(ch for ch in label.lower() if ch.isalnum() or ch in "-_") or "you"
+    return os.path.join(DATA_DIR, f"savings-{safe}.csv")
+
+
+def log_saving(label: str, day: date, eur: float, tips: int) -> None:
+    path = log_path(label)
+    rows = {r[0]: r for r in read_log(label)}
+    rows[day.isoformat()] = (day.isoformat(), f"{eur:.2f}", str(tips))
+    os.makedirs(DATA_DIR, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write("".join(",".join(r) + "\n" for _, r in sorted(rows.items())))
+
+
+def read_log(label: str) -> list[tuple[str, str, str]]:
+    try:
+        with open(log_path(label), encoding="utf-8") as fh:
+            return [tuple(line.strip().split(",")) for line in fh if line.count(",") == 2]
+    except OSError:
+        return []
+
+
+def month_summary(label: str, year: int, month: int) -> str | None:
+    rows = [r for r in read_log(label) if r[0].startswith(f"{year:04d}-{month:02d}")]
+    if not rows:
+        return None
+    total = sum(float(r[1]) for r in rows)
+    best = max(rows, key=lambda r: float(r[1]))
+    name = MONTHS[lang()][month - 1]
+    best_day = fmt_day(date.fromisoformat(best[0]))
+    if lang() == "nl":
+        return (f"📅 ZonTijd in {name}: met alle tips samen had je ongeveer €{total:.2f} kunnen besparen "
+                f"({len(rows)} dagen, beste dag {best_day}: €{float(best[1]):.2f}). "
+                "Vergeleken met de apparaten op een willekeurig moment aanzetten.")
+    return (f"📅 ZonTijd in {name}: following every tip could have saved you about €{total:.2f} "
+            f"({len(rows)} days, best day {best_day}: €{float(best[1]):.2f}), "
+            "compared with running your appliances at a random time.")
+
+
 def build_message(day: date, apps: list[Appliance], prices: dict[datetime, float],
                   solar: dict[datetime, float], tariff: Tariff, weather: dict | None = None) -> str:
     lines = [t("title", day=fmt_day(day))]
@@ -503,14 +569,9 @@ def build_message(day: date, apps: list[Appliance], prices: dict[datetime, float
     ev = next((a for a in apps if a.key == "ev"), None)
     lines += weather_lines(weather, day_solar, ev.kwh if ev else None, tariff.net_metering)
 
-    chosen: dict[str, Slot] = {}
-    by_key = {a.key: a for a in apps}
-    if "washer" in by_key and "dryer" in by_key:
-        pair = best_pair(by_key["washer"], by_key["dryer"], prices, solar, tariff)
-        if pair:
-            chosen["washer"], chosen["dryer"] = pair
+    chosen = choose_slots(apps, prices, solar, tariff)
     for app in apps:
-        slot = chosen.get(app.key) or best_slot(app, prices, solar, tariff)
+        slot = chosen.get(app.key)
         if not slot:
             continue
         extra = []
@@ -591,16 +652,30 @@ def run_household(label: str) -> bool:
         except Exception as exc:
             print(f"Weather unavailable: {exc}", file=sys.stderr)
 
-    msg = build_message(day, appliances_from_env(), prices, solar, tariff, weather)
-    print(f"--- {label}\n{msg}")
+    apps = appliances_from_env()
+    msg = build_message(day, apps, prices, solar, tariff, weather)
+    log_saving(label, day, possible_saving(apps, prices, solar, tariff), len(apps))
+
+    messages = [msg]
+    extra = env_str("EXTRA").lower()
+    prev = now.date().replace(day=1) - timedelta(days=1)
+    if now.date().day == 1 or extra == "savings":
+        summary = month_summary(label, prev.year, prev.month)
+        if summary:
+            messages.append(summary)
+    if (now.date().day == 1 and now.month in (1, 4, 7, 10, 12) and env_str("YEAR_IMPORT_KWH")) or extra == "battery":
+        import battery
+        messages.append(battery.build_report(battery.yearly_check()))
 
     sent = False
-    if env_str("NTFY_TOPIC"):
-        send_ntfy(env_str("NTFY_TOPIC"), msg, env_str("NTFY_SERVER", "https://ntfy.sh"))
-        sent = True
-    if env_str("TELEGRAM_BOT_TOKEN") and env_str("TELEGRAM_CHAT_ID"):
-        send_telegram(env_str("TELEGRAM_BOT_TOKEN"), env_str("TELEGRAM_CHAT_ID"), msg)
-        sent = True
+    for text in messages:
+        print(f"--- {label}\n{text}")
+        if env_str("NTFY_TOPIC"):
+            send_ntfy(env_str("NTFY_TOPIC"), text, env_str("NTFY_SERVER", "https://ntfy.sh"))
+            sent = True
+        if env_str("TELEGRAM_BOT_TOKEN") and env_str("TELEGRAM_CHAT_ID"):
+            send_telegram(env_str("TELEGRAM_BOT_TOKEN"), env_str("TELEGRAM_CHAT_ID"), text)
+            sent = True
     if not sent:
         print(f"[{label}] No notification channel set (NTFY_TOPIC or TELEGRAM_*); printed only.", file=sys.stderr)
     return sent
@@ -625,7 +700,7 @@ def main() -> int:
     households: list[tuple[str, dict[str, str]]] = []
     if owner.get("NTFY_TOPIC", "").strip() or owner.get("TELEGRAM_BOT_TOKEN", "").strip():
         households.append(("you", owner))
-    shared = {k: owner[k] for k in ("NTFY_SERVER",) if owner.get(k)}
+    shared = {k: owner[k] for k in ("NTFY_SERVER", "EXTRA") if owner.get(k)}
     households += [(name, {**shared, **cfg}) for name, cfg in load_friends()]
     if not households:
         households.append(("you", owner))   # nothing configured: print a sample message only

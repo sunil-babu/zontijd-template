@@ -49,6 +49,7 @@ Alles is optioneel, behalve `NTFY_TOPIC` (of Telegram). Getallen mogen met punt 
 | `KWP` | `4.3` | Vermogen van je panelen in kWp (aantal panelen × wattpiek ÷ 1000) |
 | `AZIMUTH` | `0` | Richting panelen: `0` zuid, `-45` zuidoost, `45` zuidwest, `-90` oost, `90` west |
 | `TILT` | `35` | Hellingshoek in graden (plat dak ongeveer `10`–`15`) |
+| `YEAR_IMPORT_KWH` / `YEAR_EXPORT_KWH` | `2800` / `2400` | Van je jaarafrekening: stroom van het net en teruglevering per jaar. Zet de 2027- en batterij-check aan |
 | `HANDS_ON_FROM` / `HANDS_ON_UNTIL` | `7` / `23` | Tussen welke uren je wasmachine en droger zelf aanzet |
 
 Per apparaat aanpassen kan ook, met de naam in hoofdletters ervoor: bijvoorbeeld `EV_KWH=20`, `EV_HOURS=3`, `EV_FROM=18`, `EV_UNTIL=8` of `DISHWASHER_KWH=1.0`.
@@ -64,6 +65,13 @@ Eén ZonTijd kan berichten sturen voor jou én voor vrienden. Zet vrienden niet 
 3. In je kopie: **Add file → Create new file**. Naam: `friends/jan.json`. Plak alleen de regel die met `{` begint. Klik **Commit changes**.
 
 Vanaf de volgende middag krijgt Jan elke dag zijn eigen bericht. Verwijder het bestand om te stoppen. Je vriend deelt hiermee zijn ongeveer-locatie en contract met jou; er gaat niets naar anderen.
+
+## Extra berichten
+
+- **Maandoverzicht** (elke 1e van de maand): hoeveel je ongeveer had kunnen besparen als je alle tips volgde, vergeleken met de apparaten op een willekeurig moment aanzetten.
+- **2027- en batterij-check** (1 jan, apr, jul, okt en dec, als `YEAR_IMPORT_KWH` en `YEAR_EXPORT_KWH` zijn ingevuld): wat het einde van salderen je per jaar kost, en wat vier thuisbatterijen opleveren en wanneer ze zich terugverdienen. Een schatting op basis van je jaarcijfers en een gemiddeld zonjaar.
+
+Meteen proberen: **Actions → ZonTijd daily → Run workflow** en kies bij "Also send" `battery` of `savings`.
 
 ## Leveranciers
 
