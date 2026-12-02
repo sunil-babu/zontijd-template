@@ -95,10 +95,11 @@ def hour_shape(month: int) -> list[float]:
     return [x / s for x in w]
 
 
-def typical_month(month: int, use_day: float, solar_year: float) -> dict:
+def typical_month(month: int, use_day: float, solar_year: float, use_shape: list[float] | None = None) -> dict:
     """Four days (sunny, grey, sunny, grey) of hourly (import, export) kWh for `month`."""
     s_day = solar_year * MONTH_SHARE[month - 1] / 30.4
-    shape, use = hour_shape(month), [x / sum(USE_SHAPE) for x in USE_SHAPE]
+    base = use_shape or USE_SHAPE
+    shape, use = hour_shape(month), [x / sum(base) for x in base]
     start = datetime(2027, month, 1, tzinfo=z.TZ)
     out = {}
     for d, factor in enumerate((1.6, 0.4, 1.6, 0.4)):

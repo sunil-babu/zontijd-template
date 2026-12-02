@@ -666,6 +666,9 @@ def run_household(label: str) -> bool:
     if (now.date().day == 1 and now.month in (1, 4, 7, 10, 12) and env_str("YEAR_IMPORT_KWH")) or extra == "battery":
         import battery
         messages.append(battery.build_report(battery.yearly_check()))
+    if (now.date().day == 1 and now.month == 12 and env_str("YEAR_IMPORT_KWH")) or extra == "contract":
+        import contract
+        messages.append(contract.build_report(contract.check()))
 
     sent = False
     for text in messages:

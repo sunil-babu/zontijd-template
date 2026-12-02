@@ -71,7 +71,9 @@ Vanaf de volgende middag krijgt Jan elke dag zijn eigen bericht. Verwijder het b
 - **Maandoverzicht** (elke 1e van de maand): hoeveel je ongeveer had kunnen besparen als je alle tips volgde, vergeleken met de apparaten op een willekeurig moment aanzetten.
 - **2027- en batterij-check** (1 jan, apr, jul, okt en dec, als `YEAR_IMPORT_KWH` en `YEAR_EXPORT_KWH` zijn ingevuld): wat het einde van salderen je per jaar kost, en wat vier thuisbatterijen opleveren en wanneer ze zich terugverdienen. Een schatting op basis van je jaarcijfers en een gemiddeld zonjaar.
 
-Meteen proberen: **Actions → ZonTijd daily → Run workflow** en kies bij "Also send" `battery` of `savings`.
+- **Contract-check** (1 december, met dezelfde jaarcijfers): wat je per jaar betaalt op je huidige contract, op een dynamisch contract (ook in een duur jaar) en dynamisch als je de tips volgt, met een advies. Vaste kosten per maand tellen niet mee. Zit je al dynamisch, dan vergelijkt hij met een vast aanbod (`COMPARE_FIXED_PRICE`, standaard `0.26`).
+
+Meteen proberen: **Actions → ZonTijd daily → Run workflow** en kies bij "Also send" `battery`, `contract` of `savings`.
 
 ## Leveranciers
 
