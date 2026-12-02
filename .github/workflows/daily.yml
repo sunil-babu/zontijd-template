@@ -22,6 +22,14 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+      # Keeps rules (net metering, energy tax, supplier fees) up to date: uses the newest ZonTijd
+      # code from the original template. Set the variable AUTO_UPDATE to "off" to stay on this copy.
+      - name: Get the newest ZonTijd rules
+        if: vars.AUTO_UPDATE != 'off'
+        run: |
+          git clone -q --depth 1 https://github.com/sunil-babu/zontijd-template.git "$RUNNER_TEMP/latest" \
+            && cp "$RUNNER_TEMP"/latest/*.py . && echo "Using the newest ZonTijd code" \
+            || echo "Could not fetch updates; using this copy's code"
       # The savings log lives in the Actions cache, not in the repo, so it never ends up in copies.
       - uses: actions/cache/restore@v4
         with:

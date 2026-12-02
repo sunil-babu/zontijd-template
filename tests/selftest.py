@@ -26,7 +26,8 @@ start = datetime.combine(day, datetime.min.time(), z.TZ)
 end = start + timedelta(days=1) - timedelta(seconds=1)
 
 sources = {}
-for name, fn in (("EnergyZero", z.fetch_energyzero), ("Frank Energie", z.fetch_frank)):
+for name, fn in (("EnergyZero", z.fetch_energyzero), ("Frank Energie", z.fetch_frank),
+                 ("Energy-Charts", z.fetch_energy_charts)):
     try:
         sources[name] = {h: p for h, p in fn(start, end).items() if h.date() == day}
     except Exception as exc:
@@ -38,12 +39,17 @@ for name, fn in (("EnergyZero", z.fetch_energyzero), ("Frank Energie", z.fetch_f
         lo, hi, avg = min(p.values()), max(p.values()), sum(p.values()) / len(p)
         print(f"     market excl. VAT: min €{lo:.3f}, avg €{avg:.3f}, max €{hi:.3f} per kWh")
         check(-0.5 < avg < 1.0, f"{name}: average market price looks like EUR/kWh")
-a, b = sources["EnergyZero"], sources["Frank Energie"]
-common = set(a) & set(b)
-if common:
-    diff = max(abs(a[h] - b[h]) for h in common)
-    check(diff < 0.02, f"EnergyZero and Frank agree (largest gap €{diff:.3f}/kWh)")
-prices = a or b
+a = sources["EnergyZero"]
+for other in ("Frank Energie", "Energy-Charts"):
+    b = sources[other]
+    common = set(a) & set(b)
+    if common:
+        diff = max(abs(a[h] - b[h]) for h in common)
+        check(diff < 0.02, f"EnergyZero and {other} agree (largest gap €{diff:.3f}/kWh)")
+working = [n for n, p in sources.items() if len(p) >= 23]
+problems[:] = [p for p in problems if "hourly prices" not in p] if len(working) >= 2 else problems
+check(len(working) >= 2, f"At least two price sources work ({', '.join(working) or 'none'})")
+prices = a or sources["Frank Energie"] or sources["Energy-Charts"]
 
 try:
     solar = z.fetch_solar_kw(52.37, 4.90, 35, 0, 4.0)

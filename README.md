@@ -1,21 +1,30 @@
 # ZonTijd ⚡☀️
 
-Elke middag één bericht op je telefoon met de goedkoopste tijden om morgen de wasmachine, droger, vaatwasser of auto te laden. ZonTijd kijkt naar de stroomprijzen van morgen, je eigen zonnepanelen en het weer.
+**Slim omgaan met stroom, voor huizen met zonnepanelen en een elektrische auto.** Elke middag één bericht met de goedkoopste momenten voor morgen, en de antwoorden op de grote vragen van 2027.
 
-Gratis: het draait op GitHub Actions, zonder server. Er zijn twee manieren:
+- 🔋 **Heb ik een thuisbatterij nodig?** Uitgerekend met de cijfers van je eigen jaarafrekening, inclusief terugverdientijd.
+- 📑 **Dynamisch of vast contract?** Een eerlijke vergelijking op jouw verbruik. ZonTijd verkoopt geen stroom, dus het advies is neutraal.
+- 📜 **Bij met de regels.** Salderen stopt op 1 januari 2027, terugleverkosten en energiebelasting veranderen: ZonTijd haalt elke dag de nieuwste regels en tarieven op.
+- ☀️ **Gemaakt voor zonnepanelen.** Weet wanneer je je eigen stroom het beste zelf gebruikt.
+- 🚗 **Gemaakt voor elektrische auto's.** Laad op de goedkoopste of zonnigste uren.
+- 🏷️ **Elke leverancier, elk contract.** 15 leveranciers, dynamisch, dal/piek of vast.
+- 📱 **Geen slimme apparaten nodig.** Gewoon een bericht op je telefoon; je oude wasmachine is prima.
+- 🔒 **Gratis en privé.** Geen meterstanden nodig, je gegevens worden nergens verkocht.
 
-- **Makkelijk (zonder GitHub):** een vriend vult het instellingenformulier in, stuurt jou de code en installeert ntfy. Jij zet de code in je eigen ZonTijd. Zie [Vrienden zonder GitHub](#vrienden-zonder-github).
-- **Zelf:** iemand maakt een eigen kopie van deze repo. Zie [Installeren](#installeren-ongeveer-15-minuten).
+Het draait gratis op GitHub Actions, zonder server. Er zijn twee manieren:
+
+- **Makkelijk (zonder GitHub):** vul het instellingenformulier in, stuur de code naar degene die ZonTijd voor je regelt en installeer ntfy. Zie [Vrienden zonder GitHub](#vrienden-zonder-github).
+- **Zelf:** maak een eigen kopie van deze repo. Zie [Installeren](#installeren-ongeveer-15-minuten).
 
 *English version below.*
 
 ```
 ⚡ ZonTijd voor dinsdag 1 dec
-⛅ Morgen: half bewolkt, 7°C, 3.0 u zon
+⛅ Morgen: half bewolkt, 7°C, 3,0 u zon
 🔆 Verwachte zonnestroom: ongeveer 8 kWh
-👕 Wasmachine: 10:00–12:00 (100% zon, bespaart ~€0.19 t.o.v. duurste moment)
-🌀 Droger: 12:00–14:00 (100% zon, bespaart ~€0.76 t.o.v. duurste moment)
-🚗 Auto laden: 01:00–05:00 (bespaart ~€3.73 t.o.v. duurste moment)
+👕 Wasmachine: 10:00–12:00 (100% zon, bespaart ~€0,19 t.o.v. duurste moment)
+🌀 Droger: 12:00–14:00 (100% zon, bespaart ~€0,76 t.o.v. duurste moment)
+🚗 Auto laden: 01:00–05:00 (bespaart ~€3,73 t.o.v. duurste moment)
 🚫 Liever niet: 17:00, 18:00, 19:00
 ```
 
@@ -24,12 +33,12 @@ Gratis: het draait op GitHub Actions, zonder server. Er zijn twee manieren:
 1. **GitHub-account.** Maak er gratis een aan op [github.com](https://github.com/signup) als je die nog niet hebt.
 2. **Eigen kopie.** Klik bovenaan deze pagina op **Use this template → Create a new repository**. Kies een naam (bijvoorbeeld `zontijd`) en zet hem op **Private**.
 3. **ntfy-app.** Installeer [ntfy](https://ntfy.sh) op je telefoon (Android of iPhone). Tik op **+** en abonneer je op een eigen, moeilijk te raden onderwerp, zoals `zontijd-jan-8h3k2q`. Iedereen die dit woord kent kan je berichten lezen, dus maak het uniek.
-4. **Instellingen invullen.** Gebruik het instellingenformulier (link van degene die je ZonTijd gaf; de bron staat in `docs/setup.html`) of de tabel hieronder. In je kopie: **Settings → Secrets and variables → Actions**.
+4. **Instellingen invullen.** Gebruik het [instellingenformulier](https://claude.ai/artifact/9msBinwgvMJRghT7DDJAoR) (kies "Zelf") of de tabel hieronder. In je kopie: **Settings → Secrets and variables → Actions**.
    - Tab **Secrets** → **New repository secret**: naam `NTFY_TOPIC`, waarde je ntfy-onderwerp.
    - Tab **Variables** → **New repository variable**: voeg de instellingen hieronder toe die je nodig hebt.
 5. **Testen.** Ga naar **Actions → ZonTijd daily → Run workflow**. Binnen een minuut krijg je het eerste bericht. Daarna komt het elke dag rond 14:30.
 
-Werkt de test niet? Klik in Actions op de rode run en daarna op "Send tomorrow's plan" om de foutmelding te zien.
+Werkt de test niet? Klik in Actions op de rode run en daarna op "Send tomorrow's plan" om de foutmelding te zien. Een rode run vóór stap 4 is normaal: dan weet ZonTijd nog niet waar het bericht heen moet.
 
 ## Instellingen
 
@@ -91,6 +100,8 @@ Je gegevens blijven in je eigen GitHub-kopie. Er gaat niets naar de maker van Zo
 ---
 
 ## English
+
+**For homes with solar panels and an EV:** do I need a home battery, dynamic or fixed contract, and how do I keep up with changing Dutch rules (net metering ends 1 Jan 2027)? ZonTijd answers those from your own yearly bill, works with every supplier and contract, needs no smart devices, and is free and private.
 
 ZonTijd sends one message every afternoon with the cheapest times tomorrow to run your washer, dryer, dishwasher or charge the car, based on Dutch day-ahead prices, your own solar panels and the weather. It runs free on GitHub Actions in your own private copy.
 

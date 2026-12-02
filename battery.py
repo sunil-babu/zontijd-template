@@ -44,7 +44,7 @@ class Battery:
 # Override a price with BATTERY_PRICE_<KEY>, e.g. BATTERY_PRICE_MARSTEK=999.
 CATALOGUE = [
     Battery("homewizard", "HomeWizard Plug-In Battery", 2.7, 800, 800, 0.80, 1095, 1, 10),
-    Battery("marstek", "Marstek Venus E 3.0", 4.6, 2500, 800, 0.85, 1150, 5, 10),
+    Battery("marstek", "Marstek Venus E v3", 4.6, 2500, 800, 0.85, 1150, 5, 10),
     Battery("sessy", "Sessy 5 kWh", 5.0, 2200, 1700, 0.85, 3700, 10, 12),
     Battery("sessy10", "Sessy 10 kWh", 10.0, 3700, 3400, 0.85, 5399, 15, 12),
 ]

@@ -42,6 +42,7 @@ button.primary{background:var(--accent);color:var(--accent-ink);border-color:var
 .note{background:var(--sun);border-radius:8px;padding:12px 14px;font-size:14px}
 a{color:inherit;text-decoration-color:var(--accent);text-underline-offset:3px}
 [data-show]{display:none}
+.usp{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px 16px;font-size:14px}
 .links{display:flex;flex-wrap:wrap;gap:8px}
 .links a{border:1px solid var(--line);border-radius:6px;padding:6px 10px;text-decoration:none;font-size:14px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -50,7 +51,16 @@ a{color:inherit;text-decoration-color:var(--accent);text-underline-offset:3px}
 <div class="wrap">
   <header style="display:flex;flex-direction:column;gap:8px">
     <h1>ZonTijd instellen</h1>
-    <p class="lead">Elke middag een bericht met de goedkoopste tijden voor morgen. Vul dit formulier in; er wordt niets verstuurd, alles blijft in je browser tot je zelf op Kopieer drukt.</p>
+    <p class="lead">Voor huizen met zonnepanelen en een elektrische auto: elke middag de goedkoopste momenten voor morgen, en antwoord op de grote vragen van 2027.</p>
+    <ul class="usp">
+      <li>🔋 Heb ik een thuisbatterij nodig?</li>
+      <li>📑 Dynamisch of vast contract?</li>
+      <li>📜 Bij met de regels: salderen stopt 1 jan 2027</li>
+      <li>☀️ Slim je eigen zonnestroom gebruiken</li>
+      <li>🚗 Auto laden op de goedkoopste uren</li>
+      <li>🔒 Gratis en privé, elke leverancier</li>
+    </ul>
+    <p class="hint">Er wordt niets verstuurd: alles blijft in je browser tot je zelf op Kopieer drukt.</p>
   </header>
 
   <section class="card">
@@ -156,8 +166,8 @@ a{color:inherit;text-decoration-color:var(--accent);text-underline-offset:3px}
 
   <section class="card">
     <span class="step">Extra</span>
-    <h2>2027- en batterij-check <span class="hint">(optioneel)</span></h2>
-    <p class="hint">Salderen stopt op 1 januari 2027. Met twee getallen van je jaarafrekening rekent ZonTijd uit wat dat je kost en of een thuisbatterij zich terugverdient. Je krijgt de check elk kwartaal en in december.</p>
+    <h2>Batterij en contract-check <span class="hint">(optioneel, aanrader)</span></h2>
+    <p class="hint">Salderen stopt op 1 januari 2027. Met twee getallen van je jaarafrekening rekent ZonTijd uit wat dat je kost en of een thuisbatterij zich terugverdient. Je krijgt de batterij-check elk kwartaal en in december, en op 1 december ook de vergelijking dynamisch of vast.</p>
     <div class="row">
       <label>Stroom van het net per jaar (kWh) <input id="yImp" type="number" min="0" placeholder="2800"><small>"Levering" of "afname" op je jaarafrekening</small></label>
       <label>Teruggeleverd per jaar (kWh) <input id="yExp" type="number" min="0" placeholder="2400"><small>"Teruglevering" op je jaarafrekening</small></label>

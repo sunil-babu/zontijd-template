@@ -193,21 +193,39 @@ def fetch_energyzero(start: datetime, end: datetime) -> dict[datetime, float]:
 
 
 def fetch_frank(start: datetime, end: datetime) -> dict[datetime, float]:
-    """Frank Energie's public GraphQL API (no key). marketPrice is EUR/kWh excl. VAT and tax."""
+    """Frank Energie's public GraphQL API (no key). marketPrice is EUR/kWh excl. VAT and tax.
+    Frank has changed the query arguments before, so two known forms are tried."""
     day_after = (end + timedelta(seconds=1)).date()
-    query = (f'query {{ marketPrices(startDate: "{start.date().isoformat()}", endDate: "{day_after.isoformat()}") '
-             "{ electricityPrices { from till marketPrice } } }")
-    data = http_json("https://graphql.frankenergie.nl/", {"query": query})
-    if data.get("errors"):
-        raise RuntimeError(f"Frank Energie API error: {data['errors']}")
-    rows = data["data"]["marketPrices"]["electricityPrices"]
-    return to_hourly([{"readingDate": r["from"], "price": r["marketPrice"]} for r in rows])
+    queries = [
+        f'query {{ marketPrices(startDate: "{start.date().isoformat()}", endDate: "{day_after.isoformat()}") '
+        "{ electricityPrices { from till marketPrice } } }",
+        f'query {{ marketPrices(date: "{start.date().isoformat()}") {{ electricityPrices {{ from till marketPrice }} }} }}',
+    ]
+    errors = []
+    for query in queries:
+        data = http_json("https://graphql.frankenergie.nl/", {"query": query})
+        if not data.get("errors"):
+            rows = data["data"]["marketPrices"]["electricityPrices"]
+            return to_hourly([{"readingDate": r["from"], "price": r["marketPrice"]} for r in rows])
+        errors.append(data["errors"])
+    raise RuntimeError(f"Frank Energie API error: {errors}")
+
+
+def fetch_energy_charts(start: datetime, end: datetime) -> dict[datetime, float]:
+    """Fraunhofer ISE Energy-Charts (free, no key): Dutch day-ahead price in EUR/MWh."""
+    q = urllib.parse.urlencode({"bzn": "NL", "start": start.date().isoformat(),
+                                "end": (end + timedelta(seconds=1)).date().isoformat()})
+    data = http_json(f"https://api.energy-charts.info/price?{q}")
+    rows = [{"readingDate": datetime.fromtimestamp(ts, timezone.utc).isoformat(), "price": p / 1000}
+            for ts, p in zip(data.get("unix_seconds", []), data.get("price", [])) if p is not None]
+    return to_hourly(rows)
 
 
 @functools.lru_cache(maxsize=4)
 def fetch_dynamic_prices(start: datetime, end: datetime) -> dict[datetime, float]:
     """Hourly market price in EUR/kWh, excl. VAT and energy tax, keyed by local hour start."""
-    for name, fn in (("EnergyZero", fetch_energyzero), ("Frank Energie", fetch_frank)):
+    for name, fn in (("EnergyZero", fetch_energyzero), ("Frank Energie", fetch_frank),
+                     ("Energy-Charts", fetch_energy_charts)):
         try:
             prices = fn(start, end)
         except Exception as exc:
