@@ -17,6 +17,7 @@ import functools
 import glob
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.parse
@@ -103,6 +104,11 @@ MONTHS = {"nl": ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", 
 
 def t(key: str, **kw) -> str:
     return TEXT[key][lang()].format(**kw)
+
+
+def localize(text: str) -> str:
+    """Dutch writes decimals with a comma: €0,19 and 3,5 u zon."""
+    return re.sub(r"(?<=\d)\.(?=\d)", ",", text) if lang() == "nl" else text
 
 
 def fmt_day(d: date) -> str:
@@ -266,11 +272,11 @@ def contract_prices(start: datetime, end: datetime, tariff: "Tariff") -> dict[da
     """Fixed or day/night rates, expressed as an equivalent market price so the cost maths stays the same."""
     table, default = rate_table()
     out: dict[datetime, float] = {}
-    h = start.astimezone(TZ).replace(minute=0, second=0, microsecond=0)
-    while h <= end:
-        all_in = table.get(h.hour, default)
-        out[h] = all_in / (1 + tariff.vat) - tariff.markup - tariff.energy_tax
-        h = (h + timedelta(hours=1)).astimezone(TZ)
+    h = start.astimezone(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    while h <= end:   # step in UTC so 23- and 25-hour days (clock change) come out right
+        local = h.astimezone(TZ)
+        out[local] = table.get(local.hour, default) / (1 + tariff.vat) - tariff.markup - tariff.energy_tax
+        h += timedelta(hours=1)
     return out
 
 
@@ -569,6 +575,11 @@ def build_message(day: date, apps: list[Appliance], prices: dict[datetime, float
     ev = next((a for a in apps if a.key == "ev"), None)
     lines += weather_lines(weather, day_solar, ev.kwh if ev else None, tariff.net_metering)
 
+    flat = max(prices.values()) - min(prices.values()) < 0.001
+    if flat and not day_solar:   # same price all day and no sun: no time is better than another
+        lines.append(t("flat_nosun"))
+        return "\n".join(lines)
+
     chosen = choose_slots(apps, prices, solar, tariff)
     for app in apps:
         slot = chosen.get(app.key)
@@ -587,9 +598,8 @@ def build_message(day: date, apps: list[Appliance], prices: dict[datetime, float
     if switch and day < switch:
         lines.append(t("switch", d=fmt_day(switch)))
 
-    flat = max(prices.values()) - min(prices.values()) < 0.001
     if flat:
-        lines.append(t("flat") if day_solar else t("flat_nosun"))
+        lines.append(t("flat"))
         return "\n".join(lines)
 
     peaks = expensive_hours(prices)
@@ -672,6 +682,7 @@ def run_household(label: str) -> bool:
 
     sent = False
     for text in messages:
+        text = localize(text)
         print(f"--- {label}\n{text}")
         if env_str("NTFY_TOPIC"):
             send_ntfy(env_str("NTFY_TOPIC"), text, env_str("NTFY_SERVER", "https://ntfy.sh"))
