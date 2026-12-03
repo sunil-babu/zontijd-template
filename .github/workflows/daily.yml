@@ -8,9 +8,9 @@ on:
   workflow_dispatch:      # the "Run workflow" button, to send a test message
     inputs:
       extra:
-        description: "Also send / Ook sturen: battery = batterij-check, contract = dynamisch of vast, savings = besparing vorige maand"
+        description: "Also send / Ook sturen: battery = batterij-check, contract = dynamisch of vast, savings = besparing vorige maand, upgrades = loont verduurzamen?"
         type: choice
-        options: [none, battery, contract, savings]
+        options: [none, battery, contract, savings, upgrades]
         default: none
 
 jobs:
