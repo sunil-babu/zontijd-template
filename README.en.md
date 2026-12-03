@@ -5,6 +5,7 @@
 **Smart electricity use for Dutch homes with solar panels and an electric car.** One message every afternoon with tomorrow's cheapest times, and answers to the big questions of 2027.
 
 - 🔋 **Do I need a home battery?** Worked out from your own yearly energy bill, including the payback time.
+- 🏠 **Does a heat pump or insulation pay off?** After ISDE subsidy, on your own gas use: what it costs, what it saves and when you get it back.
 - 📑 **Dynamic or fixed contract?** A fair comparison on your own usage. ZonTijd sells no energy, so the advice is neutral.
 - 📜 **Keeps up with the rules.** Net metering (salderen) ends on 1 January 2027, and feed-in costs and energy tax keep changing: ZonTijd fetches the newest rules and rates every day.
 - ☀️ **Built for solar panels.** Know when to use your own power yourself.
@@ -61,6 +62,7 @@ Everything is optional except `NTFY_TOPIC` (or Telegram). Numbers may use a dot 
 | `AZIMUTH` | `0` | Panel direction: `0` south, `-45` south-east, `45` south-west, `-90` east, `90` west |
 | `TILT` | `35` | Tilt in degrees (flat roof about `10`–`15`) |
 | `YEAR_IMPORT_KWH` / `YEAR_EXPORT_KWH` | `2800` / `2400` | From your yearly bill: electricity bought and solar sent back per year. Turns on the battery and contract checks |
+| `YEAR_GAS_M3` | | Gas per year (m³) from your yearly bill. Turns on the "is it worth it?" check. Optional: `HOUSE_M2` (living area, default `120`), `INSULATED` (what you already have: `roof,wall,floor,glass`), `GAS_PRICE` (default `1.26`) |
 | `HANDS_ON_FROM` / `HANDS_ON_UNTIL` | `7` / `23` | Hours between which you start the washer and dryer yourself |
 
 Per appliance you can also adjust, with its name in capitals in front: for example `EV_KWH=20`, `EV_HOURS=3`, `EV_FROM=18`, `EV_UNTIL=8` or `DISHWASHER_KWH=1.0`.
@@ -81,9 +83,10 @@ From the next afternoon Anna gets her own message every day, in the language she
 
 - **Monthly summary** (1st of every month): roughly how much you could have saved by following every tip, compared with running your appliances at a random time.
 - **2027 and battery check** (1 Jan, Apr, Jul, Oct and Dec, if `YEAR_IMPORT_KWH` and `YEAR_EXPORT_KWH` are set): what the end of net metering costs you per year, and what four home batteries would save and when they pay for themselves. An estimate from your yearly figures and an average solar year.
+- **Is it worth it?** (1 Jan, Apr, Jul, Oct and 10 Dec, if `YEAR_GAS_M3` is set): whether a hybrid or all-electric heat pump, roof, cavity wall and floor insulation, HR++ glass, a home battery or more solar panels pay for themselves after ISDE subsidy. Until 31 Dec 2026 it also says how much heat-pump subsidy you keep by buying this year. Subsidy amounts sit in one table at the top of `loonhet.py`, per year.
 - **Contract check** (1 December, same yearly figures): what you pay per year on your current contract, on a dynamic contract (also in an expensive year) and on dynamic while following the tips, with advice. Monthly fixed fees are not included. If you're already on dynamic, it compares with a fixed offer (`COMPARE_FIXED_PRICE`, default `0.26`).
 
-Try them now: **Actions → ZonTijd daily → Run workflow** and pick `battery`, `contract` or `savings` under "Also send".
+Try them now: **Actions → ZonTijd daily → Run workflow** and pick `battery`, `contract`, `savings` or `upgrades` under "Also send".
 
 ## Suppliers
 

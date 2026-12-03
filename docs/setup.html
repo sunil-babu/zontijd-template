@@ -177,6 +177,8 @@ a{color:inherit;text-decoration-color:var(--accent);text-underline-offset:3px}
     <div class="row">
       <label><span data-en="Electricity from the grid per year (kWh)">Stroom van het net per jaar (kWh)</span> <input id="yImp" type="number" min="0" placeholder="2800"><small data-en="&quot;Levering&quot; or &quot;afname&quot; on your yearly bill">"Levering" of "afname" op je jaarafrekening</small></label>
       <label><span data-en="Sent back per year (kWh)">Teruggeleverd per jaar (kWh)</span> <input id="yExp" type="number" min="0" placeholder="2400"><small data-en="&quot;Teruglevering&quot; on your yearly bill">"Teruglevering" op je jaarafrekening</small></label>
+      <label><span data-en="Gas per year (m³)">Gas per jaar (m³)</span> <input id="yGas" type="number" min="0" placeholder="1200"><small data-en="For the check whether a heat pump or insulation pays off after subsidy">Voor de check of een warmtepomp of isolatie loont na subsidie</small></label>
+      <label><span data-en="Living area (m²)">Woonoppervlak (m²)</span> <input id="house" type="number" min="0" placeholder="120"><small data-en="Optional, for insulation sizes">Optioneel, voor de isolatie-oppervlakken</small></label>
     </div>
   </section>
 
@@ -247,6 +249,8 @@ function rows(){
   const apps = [...document.querySelectorAll("#apps input:checked")].map(i => i.value);
   r.push(["APPLIANCES", apps.join(",") || "washer"]);
   if (apps.includes("ev")) { r.push(["EV_KWH", num($("evKwh").value)]); r.push(["EV_HOURS", String(+$("evHours").value || 4)]); }
+  if (+$("yGas").value > 0) r.push(["YEAR_GAS_M3", String(+$("yGas").value)]);
+  if (+$("house").value > 0) r.push(["HOUSE_M2", String(+$("house").value)]);
   if (+$("yImp").value > 0 && +$("yExp").value > 0) { r.push(["YEAR_IMPORT_KWH", String(+$("yImp").value)]); r.push(["YEAR_EXPORT_KWH", String(+$("yExp").value)]); }
   const lat = parseFloat(num($("lat").value)), lon = parseFloat(num($("lon").value));
   if (!isNaN(lat) && !isNaN(lon)) { r.push(["LAT", lat.toFixed(2)]); r.push(["LON", lon.toFixed(2)]); }

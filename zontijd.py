@@ -697,6 +697,11 @@ def run_household(label: str) -> bool:
     if (now.date().day == 1 and now.month == 12 and env_str("YEAR_IMPORT_KWH")) or extra == "contract":
         import contract
         messages.append(contract.build_report(contract.check()))
+    # Loont het? Upgrades after subsidy: quarterly, plus 10 Dec ahead of the yearly subsidy changes
+    if (((now.date().day == 1 and now.month in (1, 4, 7, 10)) or (now.date().day == 10 and now.month == 12))
+            and env_str("YEAR_GAS_M3")) or extra == "upgrades":
+        import loonhet
+        messages.append(loonhet.build_report(loonhet.check()))
 
     sent = False
     for text in messages:

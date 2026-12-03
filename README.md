@@ -5,6 +5,7 @@
 **Slim omgaan met stroom, voor huizen met zonnepanelen en een elektrische auto.** Elke middag één bericht met de goedkoopste momenten voor morgen, en de antwoorden op de grote vragen van 2027.
 
 - 🔋 **Heb ik een thuisbatterij nodig?** Uitgerekend met de cijfers van je eigen jaarafrekening, inclusief terugverdientijd.
+- 🏠 **Loont een warmtepomp of isolatie?** Na ISDE-subsidie, op jouw gasverbruik: wat het kost, wat het oplevert en wanneer je het terug hebt.
 - 📑 **Dynamisch of vast contract?** Een eerlijke vergelijking op jouw verbruik. ZonTijd verkoopt geen stroom, dus het advies is neutraal.
 - 📜 **Bij met de regels.** Salderen stopt op 1 januari 2027, terugleverkosten en energiebelasting veranderen: ZonTijd haalt elke dag de nieuwste regels en tarieven op.
 - ☀️ **Gemaakt voor zonnepanelen.** Weet wanneer je je eigen stroom het beste zelf gebruikt.
@@ -59,6 +60,7 @@ Alles is optioneel, behalve `NTFY_TOPIC` (of Telegram). Getallen mogen met punt 
 | `AZIMUTH` | `0` | Richting panelen: `0` zuid, `-45` zuidoost, `45` zuidwest, `-90` oost, `90` west |
 | `TILT` | `35` | Hellingshoek in graden (plat dak ongeveer `10`–`15`) |
 | `YEAR_IMPORT_KWH` / `YEAR_EXPORT_KWH` | `2800` / `2400` | Van je jaarafrekening: stroom van het net en teruglevering per jaar. Zet de 2027- en batterij-check aan |
+| `YEAR_GAS_M3` | | Gas per jaar (m³) van je jaarafrekening. Zet de "Loont het?"-check aan. Optioneel: `HOUSE_M2` (woonoppervlak, standaard `120`), `INSULATED` (wat je al hebt: `roof,wall,floor,glass`), `GAS_PRICE` (standaard `1.26`) |
 | `HANDS_ON_FROM` / `HANDS_ON_UNTIL` | `7` / `23` | Tussen welke uren je wasmachine en droger zelf aanzet |
 
 Per apparaat aanpassen kan ook, met de naam in hoofdletters ervoor: bijvoorbeeld `EV_KWH=20`, `EV_HOURS=3`, `EV_FROM=18`, `EV_UNTIL=8` of `DISHWASHER_KWH=1.0`.
@@ -80,9 +82,10 @@ Vanaf de volgende middag krijgt Jan elke dag zijn eigen bericht. Verwijder het b
 - **Maandoverzicht** (elke 1e van de maand): hoeveel je ongeveer had kunnen besparen als je alle tips volgde, vergeleken met de apparaten op een willekeurig moment aanzetten.
 - **2027- en batterij-check** (1 jan, apr, jul, okt en dec, als `YEAR_IMPORT_KWH` en `YEAR_EXPORT_KWH` zijn ingevuld): wat het einde van salderen je per jaar kost, en wat vier thuisbatterijen opleveren en wanneer ze zich terugverdienen. Een schatting op basis van je jaarcijfers en een gemiddeld zonjaar.
 
+- **Loont het?** (1 jan, apr, jul, okt en 10 dec, als `YEAR_GAS_M3` is ingevuld): of een hybride of volledig elektrische warmtepomp, dak-, spouwmuur- en vloerisolatie, HR++ glas, een thuisbatterij of extra zonnepanelen zich terugverdienen na ISDE-subsidie. Tot 31 dec 2026 ook hoeveel warmtepompsubsidie je houdt door nog dit jaar te kopen. De subsidiebedragen staan in één tabel bovenaan `loonhet.py`, per jaar.
 - **Contract-check** (1 december, met dezelfde jaarcijfers): wat je per jaar betaalt op je huidige contract, op een dynamisch contract (ook in een duur jaar) en dynamisch als je de tips volgt, met een advies. Vaste kosten per maand tellen niet mee. Zit je al dynamisch, dan vergelijkt hij met een vast aanbod (`COMPARE_FIXED_PRICE`, standaard `0.26`).
 
-Meteen proberen: **Actions → ZonTijd daily → Run workflow** en kies bij "Also send" `battery`, `contract` of `savings`.
+Meteen proberen: **Actions → ZonTijd daily → Run workflow** en kies bij "Also send" `battery`, `contract`, `savings` of `upgrades`.
 
 ## Leveranciers
 
