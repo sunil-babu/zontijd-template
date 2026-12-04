@@ -14,6 +14,8 @@
 - 📱 **No smart devices needed.** Just a message on your phone; your old washing machine is fine.
 - 🔒 **Free and private.** No meter readings needed, and your data is never sold.
 
+New here? Start with the short guide: [how to start](https://sunil-babu.github.io/zontijd/start/?lang=en).
+
 It runs free on GitHub Actions, with no server. There are two ways to use it:
 
 - **Easy (no GitHub):** fill in the setup form, send the code to whoever runs ZonTijd for you, and install ntfy. See [Friends without GitHub](#friends-without-github).
@@ -36,7 +38,7 @@ All messages are available in English: set `LANGUAGE` to `en` (the form does thi
 1. **GitHub account.** Create one for free at [github.com](https://github.com/signup) if you don't have one.
 2. **Your own copy.** At the top of this page, click **Use this template → Create a new repository**. Pick a name (for example `zontijd`) and set it to **Private**.
 3. **ntfy app.** Install [ntfy](https://ntfy.sh) on your phone (Android or iPhone). Tap **+** and subscribe to your own hard-to-guess topic, such as `zontijd-anna-8h3k2q`. Anyone who knows this word can read your messages, so make it unique.
-4. **Enter your settings.** Use the [setup form](https://claude.ai/artifact/9msBinwgvMJRghT7DDJAoR) (switch it to English, choose "Myself") or the table below. In your copy: **Settings → Secrets and variables → Actions**.
+4. **Enter your settings.** Use the [setup form](https://sunil-babu.github.io/zontijd/setup/) (switch it to English, choose "Myself") or the table below. In your copy: **Settings → Secrets and variables → Actions**.
    - Tab **Secrets** → **New repository secret**: name `NTFY_TOPIC`, value your ntfy topic.
    - Tab **Variables** → **New repository variable**: add the settings below that you need. Add `LANGUAGE` = `en` for English messages.
 5. **Test.** Go to **Actions → ZonTijd daily → Run workflow**. Your first message arrives within a minute. After that it comes every day at about 14:30.
