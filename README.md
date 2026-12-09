@@ -14,7 +14,7 @@
 - 📱 **Geen slimme apparaten nodig.** Gewoon een bericht op je telefoon; je oude wasmachine is prima.
 - 🔒 **Gratis en privé.** Geen meterstanden nodig, je gegevens worden nergens verkocht.
 
-Nieuw? Begin met de korte uitleg: [zo begin je](https://sunil-babu.github.io/zontijd/start/).
+Nieuw? Begin met de korte uitleg: [zo begin je](https://zontijd.nl/start/).
 
 Het draait gratis op GitHub Actions, zonder server. Er zijn twee manieren:
 
@@ -36,7 +36,7 @@ Het draait gratis op GitHub Actions, zonder server. Er zijn twee manieren:
 1. **GitHub-account.** Maak er gratis een aan op [github.com](https://github.com/signup) als je die nog niet hebt.
 2. **Eigen kopie.** Klik bovenaan deze pagina op **Use this template → Create a new repository**. Kies een naam (bijvoorbeeld `zontijd`) en zet hem op **Private**.
 3. **ntfy-app.** Installeer [ntfy](https://ntfy.sh) op je telefoon (Android of iPhone). Tik op **+** en abonneer je op een eigen, moeilijk te raden onderwerp, zoals `zontijd-jan-8h3k2q`. Iedereen die dit woord kent kan je berichten lezen, dus maak het uniek.
-4. **Instellingen invullen.** Gebruik het [instellingenformulier](https://sunil-babu.github.io/zontijd/setup/) (kies "Zelf") of de tabel hieronder. In je kopie: **Settings → Secrets and variables → Actions**.
+4. **Instellingen invullen.** Gebruik het [instellingenformulier](https://zontijd.nl/setup/) (kies "Zelf") of de tabel hieronder. In je kopie: **Settings → Secrets and variables → Actions**.
    - Tab **Secrets** → **New repository secret**: naam `NTFY_TOPIC`, waarde je ntfy-onderwerp.
    - Tab **Variables** → **New repository variable**: voeg de instellingen hieronder toe die je nodig hebt.
 5. **Testen.** Ga naar **Actions → ZonTijd daily → Run workflow**. Binnen een minuut krijg je het eerste bericht. Daarna komt het elke dag rond 14:30.
