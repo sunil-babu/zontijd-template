@@ -13,3 +13,9 @@ Or by email (`ALERTS` = `ntfy`, `email` or `both`; needs `MAIL_API` + `MAIL_TOKE
 ```
 
 Keep friend files in your own private copy, not in the shared template.
+
+## People who sign up themselves (zontijd.nl)
+
+With `MAIL_API` + `MAIL_TOKEN` set, the daily run also sends the plan to everyone who signed up on
+zontijd.nl/setup/ and confirmed their email (the ZonTijd Worker keeps that list; see `sh setup_free.sh`
+in the zontijd repo). Set the variable `FREE_SIGNUPS` to `off` to skip them in this copy.

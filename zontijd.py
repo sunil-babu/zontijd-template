@@ -319,11 +319,50 @@ def is_dynamic_on(day: date) -> bool:
 
 # ---------------------------------------------------------------- solar
 
-@functools.lru_cache(maxsize=64)
 def fetch_solar_kw(lat: float, lon: float, tilt: float, azimuth: float, kwp: float) -> dict[datetime, float]:
-    """Expected average solar output (kW) per local hour, from Forecast.Solar."""
-    url = f"https://api.forecast.solar/estimate/watthours/period/{lat}/{lon}/{tilt}/{azimuth}/{kwp}"
-    return solar_from_period(http_json(url).get("result", {}))
+    """Expected average solar output (kW) per local hour. Fetched once per area for 1 kWp and scaled,
+    so many households share one request: location rounded to 0.1° (about 10 km), roof angle to 5°
+    and direction to 10°. That is well inside the accuracy of a day-ahead forecast."""
+    per_kwp = solar_per_kwp(round(lat, 1), round(lon, 1), int(5 * round(tilt / 5)), int(10 * round(azimuth / 10)))
+    return {h: kw * kwp for h, kw in per_kwp.items()}
+
+
+@functools.lru_cache(maxsize=256)
+def solar_per_kwp(lat: float, lon: float, tilt: int, azimuth: int) -> dict[datetime, float]:
+    """kW per kWp per local hour: Forecast.Solar first; its free plan allows only about 12 requests
+    an hour, so when it says no (or is down) Open-Meteo's sunlight on the tilted panel takes over."""
+    try:
+        url = f"https://api.forecast.solar/estimate/watthours/period/{lat}/{lon}/{tilt}/{azimuth}/1"
+        out = solar_from_period(http_json(url).get("result", {}))
+        if out:
+            return out
+    except Exception as exc:
+        print(f"Forecast.Solar unavailable ({exc}); using Open-Meteo", file=sys.stderr)
+    return solar_open_meteo(lat, lon, tilt, azimuth)
+
+
+PERFORMANCE_RATIO = 0.85    # inverter, cables, heat and dirt: a usual figure for a home system
+
+
+def solar_open_meteo(lat: float, lon: float, tilt: int, azimuth: int) -> dict[datetime, float]:
+    """Open-Meteo's forecast of sunlight on a tilted panel (W/m², same azimuth convention: 0 = south,
+    -90 = east, 90 = west). 1000 W/m² on 1 kWp of panels gives about 1 kW before losses."""
+    q = urllib.parse.urlencode({"latitude": lat, "longitude": lon, "timezone": "Europe/Amsterdam",
+                                "forecast_days": 3, "hourly": "global_tilted_irradiance",
+                                "tilt": tilt, "azimuth": azimuth})
+    h = http_json(f"https://api.open-meteo.com/v1/forecast?{q}")["hourly"]
+    return solar_from_irradiance(h["time"], h["global_tilted_irradiance"])
+
+
+def solar_from_irradiance(times: list[str], wm2: list[float | None]) -> dict[datetime, float]:
+    """Open-Meteo's hourly sunlight is the average over the hour BEFORE each time stamp."""
+    out: dict[datetime, float] = {}
+    for stamp, w in zip(times, wm2):
+        if w is None:
+            continue
+        hour = datetime.strptime(stamp, "%Y-%m-%dT%H:%M").replace(tzinfo=TZ) - timedelta(hours=1)
+        out[hour] = max(0.0, float(w)) / 1000.0 * PERFORMANCE_RATIO
+    return out
 
 
 def solar_from_period(result: dict[str, float]) -> dict[datetime, float]:
@@ -479,9 +518,13 @@ WEATHER = [  # WMO weather codes used by Open-Meteo: (codes, emoji, NL, EN)
 ]
 
 
-@functools.lru_cache(maxsize=64)
 def fetch_weather(lat: float, lon: float, day: date) -> dict | None:
-    """Tomorrow's weather from Open-Meteo (free, no key)."""
+    """Tomorrow's weather from Open-Meteo (free, no key), once per area of about 10 km."""
+    return weather_for_area(round(lat, 1), round(lon, 1), day)
+
+
+@functools.lru_cache(maxsize=256)
+def weather_for_area(lat: float, lon: float, day: date) -> dict | None:
     q = urllib.parse.urlencode({
         "latitude": lat, "longitude": lon, "timezone": "Europe/Amsterdam", "forecast_days": 3,
         "daily": "weather_code,temperature_2m_max,precipitation_sum,sunshine_duration",
@@ -716,9 +759,13 @@ def run_household(label: str) -> bool | None:
         import loonhet
         messages.append(loonhet.build_report(loonhet.check()))
 
+    manage = env_str("MANAGE_URL")
     sent = False
     for text in messages:
         text = localize(text)
+        if manage:      # people who signed up on the website: where to change, pause or stop
+            text += "\n\n" + (f"Instellingen wijzigen of pauzeren: {manage}" if lang() == "nl"
+                               else f"Change or pause your settings: {manage}")
         print(f"--- {label}\n{text}")
         sent = notify(text) or sent
     if not sent:
@@ -768,6 +815,42 @@ def mark_sent(label: str, day: date) -> None:
         json.dump(done, fh)
 
 
+FREE_MANAGE_URL = "https://zontijd.nl/tips/"
+
+
+def load_signups(owner: dict[str, str]) -> list[tuple[str, dict[str, str]]]:
+    """People who signed up themselves on zontijd.nl (free daily tips): read from the ZonTijd Worker
+    with the same MAIL_API + MAIL_TOKEN that sends the email. Nothing there, or switched off = none."""
+    base, token = owner.get("MAIL_API", "").strip().rstrip("/"), owner.get("MAIL_TOKEN", "").strip()
+    if not base or not token or owner.get("FREE_SIGNUPS", "").strip().lower() == "off":
+        return []
+    out, cursor = [], ""
+    for _ in range(50):                       # 500 per page; 50 pages is far beyond the free mail limit
+        url = f"{base}/api/free/active" + (f"?cursor={urllib.parse.quote(cursor)}" if cursor else "")
+        req = urllib.request.Request(url, headers={**UA, "Authorization": f"Bearer {token}", "Accept": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                page = json.load(resp)
+        except urllib.error.HTTPError as exc:
+            if exc.code != 503:              # 503 = free sign-up not switched on: nothing to do
+                print(f"Free sign-ups unavailable: HTTP {exc.code}", file=sys.stderr)
+            return out
+        except (OSError, ValueError) as exc:
+            print(f"Free sign-ups unavailable: {exc}", file=sys.stderr)
+            return out
+        for u in page.get("users", []):
+            cfg = {k: str(v) for k, v in (u.get("cfg") or {}).items()}
+            cfg.update({"EMAIL": str(u.get("email", "")), "LANGUAGE": cfg.get("LANGUAGE") or u.get("lang") or "nl",
+                        "MANAGE_URL": FREE_MANAGE_URL})
+            out.append(("free-" + str(u.get("id", ""))[:12], cfg))
+        cursor = page.get("cursor") or ""
+        if not cursor:
+            break
+    if out:
+        print(f"Free sign-ups: {len(out)} households", file=sys.stderr)
+    return out
+
+
 def main() -> int:
     global SETTINGS
     owner = load_all_vars()
@@ -778,6 +861,7 @@ def main() -> int:
     shared = {k: owner[k] for k in ("NTFY_SERVER", "EXTRA", "MAIL_API", "MAIL_TOKEN", "RESEND_KEY", "MAIL_FROM", "MAIL_REPLY")
               if owner.get(k)}
     households += [(name, {**shared, **cfg}) for name, cfg in load_friends()]
+    households += [(name, {**shared, **cfg}) for name, cfg in load_signups(owner)]
     sample_only = not households
     if sample_only:
         households.append(("you", owner))   # nothing configured: print a sample message only
