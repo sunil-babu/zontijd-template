@@ -664,8 +664,9 @@ def notify(text: str, title: str = "ZonTijd") -> bool:
 
 # ---------------------------------------------------------------- main
 
-def run_household(label: str) -> bool:
-    """Build and send tomorrow's message for the household in SETTINGS. True if sent."""
+def run_household(label: str) -> bool | None:
+    """Build and send tomorrow's message for the household in SETTINGS. True if sent, None if
+    tomorrow's prices aren't out yet (a later run sends it), False if nothing could be sent."""
     now = datetime.now(TZ)
     day = now.date() + timedelta(days=1)
     start = datetime.combine(day, datetime.min.time(), TZ)
@@ -675,7 +676,7 @@ def run_household(label: str) -> bool:
     prices = {h: p for h, p in fetch_market_prices(start, end, tariff).items() if h.date() == day}
     if not prices:
         print(f"[{label}] No prices for tomorrow yet (or all price sources failed).", file=sys.stderr)
-        return False
+        return None
 
     solar: dict[datetime, float] = {}
     if env_str("LAT") and env_str("LON") and env_str("KWP"):
@@ -738,6 +739,35 @@ def load_friends(folder: str = "friends") -> list[tuple[str, dict[str, str]]]:
     return out
 
 
+# Which household already got tomorrow's plan, so the backup runs (15:00/17:00 UTC) only send
+# what the first run couldn't. Kept in data/ (the Actions cache), never in the repo.
+LAST_RUN_UTC_HOUR = 17     # the last scheduled try; still no prices then = a real problem (red run)
+
+
+def _sent_path() -> str:
+    return os.path.join(DATA_DIR, "sent.json")
+
+
+def plan_sent(label: str, day: date) -> bool:
+    try:
+        with open(_sent_path(), encoding="utf-8") as fh:
+            return json.load(fh).get(label) == day.isoformat()
+    except (OSError, ValueError):
+        return False
+
+
+def mark_sent(label: str, day: date) -> None:
+    try:
+        with open(_sent_path(), encoding="utf-8") as fh:
+            done = json.load(fh)
+    except (OSError, ValueError):
+        done = {}
+    done[label] = day.isoformat()
+    os.makedirs(DATA_DIR, exist_ok=True)
+    with open(_sent_path(), "w", encoding="utf-8") as fh:
+        json.dump(done, fh)
+
+
 def main() -> int:
     global SETTINGS
     owner = load_all_vars()
@@ -748,20 +778,43 @@ def main() -> int:
     shared = {k: owner[k] for k in ("NTFY_SERVER", "EXTRA", "MAIL_API", "MAIL_TOKEN", "RESEND_KEY", "MAIL_FROM", "MAIL_REPLY")
               if owner.get(k)}
     households += [(name, {**shared, **cfg}) for name, cfg in load_friends()]
-    if not households:
+    sample_only = not households
+    if sample_only:
         households.append(("you", owner))   # nothing configured: print a sample message only
 
-    failures = 0
+    tomorrow = datetime.now(TZ).date() + timedelta(days=1)
+    manual = os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"    # the test button always sends
+    failures = waiting = skipped = 0
     for label, cfg in households:
+        if not sample_only and not manual and plan_sent(label, tomorrow):
+            skipped += 1
+            continue
         SETTINGS = cfg
         try:
             ok = run_household(label)
         except Exception as exc:   # one friend's bad settings must not stop the others
             print(f"[{label}] failed: {exc}", file=sys.stderr)
             ok = False
-        failures += 0 if ok else 1
-    print(f"Done: {len(households) - failures} of {len(households)} messages sent.", file=sys.stderr)
-    return 1 if failures == len(households) else 0
+        if ok is None:
+            waiting += 1
+        elif ok:
+            mark_sent(label, tomorrow)
+        else:
+            failures += 1
+    sent = len(households) - failures - waiting - skipped
+    print(f"Done: {sent} sent, {skipped} already sent earlier, {waiting} waiting for prices, {failures} failed.",
+          file=sys.stderr)
+    if sample_only:
+        print("No household set up yet (no NTFY_TOPIC/EMAIL here, no friends/*.json): sample only, nothing to fail.",
+              file=sys.stderr)
+        return 0
+    if waiting:
+        if datetime.now(timezone.utc).hour >= LAST_RUN_UTC_HOUR:
+            print("Still no prices for tomorrow after the last try: every price source failed.", file=sys.stderr)
+            return 1
+        print("Tomorrow's prices come out around 13:00 Dutch time; the next scheduled run sends the plan.",
+              file=sys.stderr)
+    return 1 if failures and failures == len(households) - skipped - waiting else 0
 
 
 if __name__ == "__main__":
