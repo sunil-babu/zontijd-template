@@ -63,5 +63,14 @@ class MailChoice(unittest.TestCase):
         self.assertNotIn("NTFY_TOPIC", jan)
 
 
+class EmptyRepo(unittest.TestCase):
+    def test_no_household_yet_is_not_a_failed_run(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"ALL_VARS": "{}", "NTFY_TOPIC": "", "EMAIL": ""}), \
+                mock.patch.object(z, "run_household", lambda label: False):
+            real = z.load_friends
+            with mock.patch.object(z, "load_friends", lambda: real(d)):
+                self.assertEqual(z.main(), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

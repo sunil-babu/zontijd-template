@@ -748,7 +748,8 @@ def main() -> int:
     shared = {k: owner[k] for k in ("NTFY_SERVER", "EXTRA", "MAIL_API", "MAIL_TOKEN", "RESEND_KEY", "MAIL_FROM", "MAIL_REPLY")
               if owner.get(k)}
     households += [(name, {**shared, **cfg}) for name, cfg in load_friends()]
-    if not households:
+    sample_only = not households
+    if sample_only:
         households.append(("you", owner))   # nothing configured: print a sample message only
 
     failures = 0
@@ -761,6 +762,10 @@ def main() -> int:
             ok = False
         failures += 0 if ok else 1
     print(f"Done: {len(households) - failures} of {len(households)} messages sent.", file=sys.stderr)
+    if sample_only:
+        print("No household set up yet (no NTFY_TOPIC/EMAIL here, no friends/*.json): sample only, nothing to fail.",
+              file=sys.stderr)
+        return 0
     return 1 if failures == len(households) else 0
 
 
