@@ -45,7 +45,7 @@ Werkt de test niet? Klik in Actions op de rode run en daarna op "Send tomorrow's
 
 ## Instellingen
 
-Alles is optioneel, behalve `NTFY_TOPIC` (of Telegram). Getallen mogen met punt of komma.
+Alles is optioneel, behalve `NTFY_TOPIC` (of `EMAIL`, of Telegram). Getallen mogen met punt of komma.
 
 | Naam | Voorbeeld | Wat het doet |
 | --- | --- | --- |
@@ -78,6 +78,12 @@ Eén ZonTijd kan berichten sturen voor jou én voor vrienden. Zet vrienden niet 
 3. In je kopie: **Add file → Create new file**. Naam: `friends/jan.json`. Plak alleen de regel die met `{` begint. Klik **Commit changes**.
 
 Vanaf de volgende middag krijgt Jan elke dag zijn eigen bericht. Verwijder het bestand om te stoppen. Je vriend deelt hiermee zijn ongeveer-locatie en contract met jou; er gaat niets naar anderen.
+
+**E-mail in plaats van (of naast) ntfy.** In het formulier kiest elke vriend e-mail, de ntfy-app of allebei (`ALERTS` en `EMAIL` in zijn bestand). E-mail is het makkelijkst voor niet-technische vrienden: niets te installeren. Om te mailen heeft je kopie een van deze nodig (Settings → Secrets and variables → Actions):
+- de ZonTijd-maildienst: variabele `MAIL_API` en secret `MAIL_TOKEN` (van wie zontijd.nl beheert, gemaakt met `setup_mail.sh`). Elke mail krijgt een afmeldlink met één klik.
+- of je eigen [Resend](https://resend.com)-account: secrets `RESEND_KEY` en `MAIL_FROM` (bijvoorbeeld `ZonTijd <zontijd@jouwdomein.nl>`). Afmelden = antwoorden met STOP.
+
+Per e-mail komen het dagplan en de extra berichten hieronder. Niets ingesteld = alleen ntfy, zoals voorheen.
 
 ## Extra berichten
 

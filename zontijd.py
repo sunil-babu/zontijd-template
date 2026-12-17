@@ -8,7 +8,8 @@ Data sources (free, no API key):
   - Dutch day-ahead prices: EnergyZero, with Frank Energie as fallback
   - Solar forecast: Forecast.Solar public API (optional)
   - Weather: Open-Meteo (optional)
-Notifications: ntfy (phone app) and/or a Telegram bot.
+Notifications: ntfy (phone app), email (mail.py) and/or a Telegram bot. Each household picks
+ALERTS = ntfy, email or both.
 """
 
 from __future__ import annotations
@@ -634,11 +635,11 @@ def build_message(day: date, apps: list[Appliance], prices: dict[datetime, float
 
 # ---------------------------------------------------------------- notify
 
-def send_ntfy(topic: str, text: str, server: str = "https://ntfy.sh") -> None:
+def send_ntfy(topic: str, text: str, server: str = "https://ntfy.sh", title: str = "ZonTijd") -> None:
     req = urllib.request.Request(
         f"{server.rstrip('/')}/{urllib.parse.quote(topic)}",
         data=text.encode("utf-8"),
-        headers={**UA, "Title": "ZonTijd", "Tags": "zap"},
+        headers={**UA, "Title": title.encode("ascii", "ignore").decode() or "ZonTijd", "Tags": "zap"},
         method="POST",
     )
     urllib.request.urlopen(req, timeout=30).read()
@@ -648,6 +649,17 @@ def send_telegram(token: str, chat_id: str, text: str) -> None:
     body = urllib.parse.urlencode({"chat_id": chat_id, "text": text}).encode()
     req = urllib.request.Request(f"https://api.telegram.org/bot{token}/sendMessage", data=body, headers=UA)
     urllib.request.urlopen(req, timeout=30).read()
+
+
+def notify(text: str, title: str = "ZonTijd") -> bool:
+    """Send one message the way this household chose: ntfy, email or both (mail.py), and Telegram."""
+    import mail
+    sent = mail.deliver(title, text, lambda: send_ntfy(env_str("NTFY_TOPIC"), text, env_str("NTFY_SERVER", "https://ntfy.sh"),
+                                                       title), env_str)
+    if env_str("TELEGRAM_BOT_TOKEN") and env_str("TELEGRAM_CHAT_ID"):
+        send_telegram(env_str("TELEGRAM_BOT_TOKEN"), env_str("TELEGRAM_CHAT_ID"), text)
+        sent = True
+    return sent
 
 
 # ---------------------------------------------------------------- main
@@ -707,14 +719,9 @@ def run_household(label: str) -> bool:
     for text in messages:
         text = localize(text)
         print(f"--- {label}\n{text}")
-        if env_str("NTFY_TOPIC"):
-            send_ntfy(env_str("NTFY_TOPIC"), text, env_str("NTFY_SERVER", "https://ntfy.sh"))
-            sent = True
-        if env_str("TELEGRAM_BOT_TOKEN") and env_str("TELEGRAM_CHAT_ID"):
-            send_telegram(env_str("TELEGRAM_BOT_TOKEN"), env_str("TELEGRAM_CHAT_ID"), text)
-            sent = True
+        sent = notify(text) or sent
     if not sent:
-        print(f"[{label}] No notification channel set (NTFY_TOPIC or TELEGRAM_*); printed only.", file=sys.stderr)
+        print(f"[{label}] No notification channel set (NTFY_TOPIC, EMAIL or TELEGRAM_*); printed only.", file=sys.stderr)
     return sent
 
 
@@ -735,9 +742,11 @@ def main() -> int:
     global SETTINGS
     owner = load_all_vars()
     households: list[tuple[str, dict[str, str]]] = []
-    if owner.get("NTFY_TOPIC", "").strip() or owner.get("TELEGRAM_BOT_TOKEN", "").strip():
+    if owner.get("NTFY_TOPIC", "").strip() or owner.get("EMAIL", "").strip() or owner.get("TELEGRAM_BOT_TOKEN", "").strip():
         households.append(("you", owner))
-    shared = {k: owner[k] for k in ("NTFY_SERVER", "EXTRA") if owner.get(k)}
+    # How mail is sent is the owner's (their Worker or Resend account); where it goes is each friend's.
+    shared = {k: owner[k] for k in ("NTFY_SERVER", "EXTRA", "MAIL_API", "MAIL_TOKEN", "RESEND_KEY", "MAIL_FROM", "MAIL_REPLY")
+              if owner.get(k)}
     households += [(name, {**shared, **cfg}) for name, cfg in load_friends()]
     if not households:
         households.append(("you", owner))   # nothing configured: print a sample message only

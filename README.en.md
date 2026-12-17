@@ -47,7 +47,7 @@ Test not working? In Actions, click the red run and then "Send tomorrow's plan" 
 
 ## Settings
 
-Everything is optional except `NTFY_TOPIC` (or Telegram). Numbers may use a dot or a comma.
+Everything is optional except `NTFY_TOPIC` (or `EMAIL`, or Telegram). Numbers may use a dot or a comma.
 
 | Name | Example | What it does |
 | --- | --- | --- |
@@ -80,6 +80,12 @@ One ZonTijd can send messages for you and for friends. Don't put friends in this
 3. In your copy: **Add file → Create new file**. Name: `friends/anna.json`. Paste only the line that starts with `{`. Click **Commit changes**.
 
 From the next afternoon Anna gets her own message every day, in the language she picked. Delete the file to stop. Your friend shares their rough location and contract with you; nothing goes to anyone else.
+
+**Email instead of (or next to) ntfy.** In the form each friend picks email, the ntfy app or both (`ALERTS` and `EMAIL` in their file). Email is easiest for non-technical friends: nothing to install. To send email, your copy needs one of these (Settings → Secrets and variables → Actions):
+- the ZonTijd mail service: variable `MAIL_API` and secret `MAIL_TOKEN` (from whoever runs zontijd.nl, made with `setup_mail.sh`). Every mail gets a one-click unsubscribe link.
+- or your own [Resend](https://resend.com) account: secrets `RESEND_KEY` and `MAIL_FROM` (for example `ZonTijd <zontijd@yourdomain.com>`). Unsubscribe = reply STOP.
+
+Email gets the daily plan and the extra messages below. Nothing set = ntfy only, as before.
 
 ## Extra messages
 
