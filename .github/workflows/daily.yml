@@ -46,6 +46,11 @@ jobs:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          # Email alerts (optional, see mail.py). ALERTS (ntfy/email/both) and MAIL_API are variables.
+          EMAIL: ${{ secrets.EMAIL }}
+          MAIL_TOKEN: ${{ secrets.MAIL_TOKEN }}
+          RESEND_KEY: ${{ secrets.RESEND_KEY }}
+          MAIL_FROM: ${{ secrets.MAIL_FROM }}
       - uses: actions/cache/save@v4
         if: always()
         with:
