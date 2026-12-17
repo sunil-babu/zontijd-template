@@ -5,6 +5,10 @@ on:
     # 13:30 UTC = 14:30 Dutch winter time / 15:30 summer time.
     # Next-day prices are published around 13:00 Dutch time.
     - cron: "30 13 * * *"
+    # Backups: GitHub sometimes skips or delays a scheduled run, and prices can be late. A backup run
+    # only sends to households that didn't get tomorrow's plan yet (data/sent.json in the cache).
+    - cron: "0 15 * * *"
+    - cron: "0 17 * * *"
   workflow_dispatch:      # the "Run workflow" button, to send a test message
     inputs:
       extra:
@@ -12,6 +16,11 @@ on:
         type: choice
         options: [none, battery, contract, savings, upgrades]
         default: none
+
+# One run at a time, so a delayed run and a backup run never both send the plan.
+concurrency:
+  group: zontijd-daily
+  cancel-in-progress: false
 
 jobs:
   notify:

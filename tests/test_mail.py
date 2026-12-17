@@ -49,8 +49,8 @@ class MailChoice(unittest.TestCase):
         self.assertFalse(self.send({"ALERTS": "email", "EMAIL": "jan@x.nl"}))
 
     def test_friends_share_the_owners_mail_setup_not_their_address(self):
-        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {
-                "ALL_VARS": json.dumps({"MAIL_API": "https://w"}), "MAIL_TOKEN": "tok", "EMAIL": "owner@x.nl",
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(z, "DATA_DIR", d), mock.patch.dict(os.environ, {
+                "GITHUB_EVENT_NAME": "workflow_dispatch", "ALL_VARS": json.dumps({"MAIL_API": "https://w"}), "MAIL_TOKEN": "tok", "EMAIL": "owner@x.nl",
                 "NTFY_TOPIC": "owner"}), mock.patch.object(z, "run_household", lambda label: self.posts.append(dict(z.SETTINGS)) or True):
             with open(os.path.join(d, "jan.json"), "w") as fh:
                 json.dump({"ALERTS": "email", "EMAIL": "jan@x.nl"}, fh)
