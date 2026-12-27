@@ -85,6 +85,8 @@ From the next afternoon Anna gets her own message every day, in the language she
 - the ZonTijd mail service: variable `MAIL_API` and secret `MAIL_TOKEN` (from whoever runs zontijd.nl, made with `setup_mail.sh`). Every mail gets a one-click unsubscribe link.
 - or your own [Resend](https://resend.com) account: secrets `RESEND_KEY` and `MAIL_FROM` (for example `ZonTijd <zontijd@yourdomain.com>`). Unsubscribe = reply STOP.
 
+Set the secret `WARN_TOPIC` to your own ntfy topic to get a warning when emails are refused, for example past the daily limit of your mail account. The run also turns red.
+
 Email gets the daily plan and the extra messages below. Nothing set = ntfy only, as before.
 
 ## Extra messages

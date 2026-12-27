@@ -83,6 +83,8 @@ Vanaf de volgende middag krijgt Jan elke dag zijn eigen bericht. Verwijder het b
 - de ZonTijd-maildienst: variabele `MAIL_API` en secret `MAIL_TOKEN` (van wie zontijd.nl beheert, gemaakt met `setup_mail.sh`). Elke mail krijgt een afmeldlink met één klik.
 - of je eigen [Resend](https://resend.com)-account: secrets `RESEND_KEY` en `MAIL_FROM` (bijvoorbeeld `ZonTijd <zontijd@jouwdomein.nl>`). Afmelden = antwoorden met STOP.
 
+Zet je eigen ntfy-topic in het secret `WARN_TOPIC` voor een waarschuwing als mails geweigerd worden, bijvoorbeeld boven de daglimiet van je mailaccount. De run wordt dan ook rood.
+
 Per e-mail komen het dagplan en de extra berichten hieronder. Niets ingesteld = alleen ntfy, zoals voorheen.
 
 ## Extra berichten

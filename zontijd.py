@@ -815,6 +815,31 @@ def mark_sent(label: str, day: date) -> None:
         json.dump(done, fh)
 
 
+def warn_refused(households: int, reasons: list[str], day: date, manual: bool) -> None:
+    """Tell the owner that emails were refused, in the ntfy app (an email could be refused too).
+    At most twice a day: the first time it happens, and after the last try if it still goes wrong.
+    WARN_TOPIC = the owner's ntfy topic; without it their own NTFY_TOPIC, if they have one."""
+    topic = (os.environ.get("WARN_TOPIC") or os.environ.get("NTFY_TOPIC") or "").strip()
+    last = datetime.now(timezone.utc).hour >= LAST_RUN_UTC_HOUR
+    why = ", ".join(sorted(set(reasons)))
+    print(f"::error::Emails refused for {households} household(s): {why}")
+    if not topic:
+        print("No WARN_TOPIC set, so no warning on the phone.", file=sys.stderr)
+        return
+    if not manual and not last and plan_sent("_warned", day):
+        return
+    text = f"{households} household(s) did not get their ZonTijd email today. Reason: {why}.\n"
+    if any(r.endswith("_429") for r in reasons):
+        text += "429 = the mail limit is reached (Resend free: 100 a day). A day limit only opens again during the night.\n"
+    text += ("This was the last try today." if last
+             else "The next scheduled run tries again. You only hear more if the last try fails too.")
+    try:
+        send_ntfy(topic, text, os.environ.get("NTFY_SERVER") or "https://ntfy.sh", "ZonTijd: emails refused")
+        mark_sent("_warned", day)
+    except Exception as exc:        # the red run still shows it
+        print(f"Warning not sent: {exc}", file=sys.stderr)
+
+
 FREE_MANAGE_URL = "https://zontijd.nl/tips/"
 
 
@@ -853,6 +878,7 @@ def load_signups(owner: dict[str, str]) -> list[tuple[str, dict[str, str]]]:
 
 def main() -> int:
     global SETTINGS
+    import mail
     owner = load_all_vars()
     households: list[tuple[str, dict[str, str]]] = []
     if owner.get("NTFY_TOPIC", "").strip() or owner.get("EMAIL", "").strip() or owner.get("TELEGRAM_BOT_TOKEN", "").strip():
@@ -869,16 +895,20 @@ def main() -> int:
     tomorrow = datetime.now(TZ).date() + timedelta(days=1)
     manual = os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"    # the test button always sends
     failures = waiting = skipped = 0
+    refused = 0             # households with an email the mail service did not take
+    mail.refused.clear()
     for label, cfg in households:
         if not sample_only and not manual and plan_sent(label, tomorrow):
             skipped += 1
             continue
         SETTINGS = cfg
+        before = len(mail.refused)
         try:
             ok = run_household(label)
         except Exception as exc:   # one friend's bad settings must not stop the others
             print(f"[{label}] failed: {exc}", file=sys.stderr)
             ok = False
+        refused += len(mail.refused) > before
         if ok is None:
             waiting += 1
         elif ok:
@@ -892,12 +922,16 @@ def main() -> int:
         print("No household set up yet (no NTFY_TOPIC/EMAIL here, no friends/*.json): sample only, nothing to fail.",
               file=sys.stderr)
         return 0
+    if refused:
+        warn_refused(refused, mail.refused, tomorrow, manual)
     if waiting:
         if datetime.now(timezone.utc).hour >= LAST_RUN_UTC_HOUR:
             print("Still no prices for tomorrow after the last try: every price source failed.", file=sys.stderr)
             return 1
         print("Tomorrow's prices come out around 13:00 Dutch time; the next scheduled run sends the plan.",
               file=sys.stderr)
+    if refused:             # red, so a refused email never looks like a good run
+        return 1
     return 1 if failures and failures == len(households) - skipped - waiting else 0
 
 

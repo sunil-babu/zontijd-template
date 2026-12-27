@@ -30,6 +30,11 @@ CONTACT = "hallo@zontijd.nl"
 
 Getter = Callable[..., str]
 
+# Emails the mail service did not take in this run, one reason each ("mail_service_429" = Resend said no,
+# usually its daily limit). The daily run reads it to warn the owner. Never holds an address.
+refused: list[str] = []
+NOT_REFUSED = ("unsubscribed", "email_off", "bad_email")   # the person's own choice or a typo, not the service
+
 
 def _env(name: str, default: str = "") -> str:
     return os.environ.get(name, default).strip()
@@ -106,6 +111,17 @@ def _plus_base(get: Getter) -> str:
     return licence.api_base()
 
 
+def _took(answer: dict) -> bool:
+    """Did the ZonTijd mail service send it? If not, remember why."""
+    if answer.get("sent"):
+        return True
+    reason = str(answer.get("reason") or "no_answer")
+    print(f"Email not sent: {reason}")
+    if reason not in NOT_REFUSED:
+        refused.append(reason)
+    return False
+
+
 def send_email(subject: str, text: str, get: Getter = _env) -> bool:
     """Send one email the cheapest way that is set up. True when it went out."""
     lang = "en" if (get("LANGUAGE") or "").lower().startswith("en") else "nl"
@@ -113,13 +129,13 @@ def send_email(subject: str, text: str, get: Getter = _env) -> bool:
     if get("MAIL_API") and get("MAIL_TOKEN") and EMAIL_RE.match(to):
         r = _post(get("MAIL_API").rstrip("/") + "/api/mail", {"to": to, "subject": subject, "text": text, "lang": lang},
                   {"Authorization": "Bearer " + get("MAIL_TOKEN")})
-        return bool(r.get("sent"))
+        return _took(r)
     if get("PLUS_LINK"):
         link = get("PLUS_LINK")
         token = link.split("#", 1)[1] if "#" in link else link
         r = _post(_plus_base(get) + "/api/mail", {"subject": subject, "text": text, "lang": lang},
                   {"Authorization": "Bearer " + token.strip()})
-        return bool(r.get("sent"))
+        return _took(r)
     if get("RESEND_KEY") and get("MAIL_FROM") and EMAIL_RE.match(to):
         reply = get("MAIL_REPLY") or CONTACT
         body = {"from": get("MAIL_FROM"), "to": [to], "subject": subject, "text": text + footer(lang)
@@ -141,5 +157,7 @@ def deliver(title: str, text: str, ntfy: Callable[[], None] | None, get: Getter 
         try:
             sent = send_email(subject_for(title, text), text, get) or sent
         except Exception as exc:      # a mail hiccup must not break the daily run
-            print(f"Email not sent: {type(exc).__name__}")
+            code = getattr(exc, "code", "")
+            print(f"Email not sent: {type(exc).__name__} {code}".rstrip())
+            refused.append(f"mail_service_{code}" if code else type(exc).__name__)
     return sent
