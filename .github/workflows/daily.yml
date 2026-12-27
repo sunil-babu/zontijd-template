@@ -60,6 +60,8 @@ jobs:
           MAIL_TOKEN: ${{ secrets.MAIL_TOKEN }}
           RESEND_KEY: ${{ secrets.RESEND_KEY }}
           MAIL_FROM: ${{ secrets.MAIL_FROM }}
+          # Your own ntfy topic: a warning when emails are refused (for example the daily mail limit).
+          WARN_TOPIC: ${{ secrets.WARN_TOPIC }}
       - uses: actions/cache/save@v4
         if: always()
         with:
